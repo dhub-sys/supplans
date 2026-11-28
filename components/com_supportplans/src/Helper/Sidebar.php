@@ -29,11 +29,11 @@ final class Sidebar
         // Ανανεώσεις, Ρυθμίσεις, Ιστορικό, Documentation, Changelog.
         $items = [
             'overview' => ['Επισκόπηση', '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>'],
-            'documents' => ['Έγγραφα', self::ICON_DOCUMENTS, [
-                'plans' => ['Πακέτα', $icons['plans']],
-                'offers' => ['Προσφορές', $icons['offers']],
-                'structures' => ['Προτάσεις δομής', self::ICON_STRUCTURES],
-            ]],
+            'clients' => ['Πελάτες', self::ICON_CLIENTS],
+            'documents' => ['Όλα τα έγγραφα', self::ICON_DOCUMENTS],
+            'plans' => ['Πακέτα', $icons['plans']],
+            'offers' => ['Προσφορές', $icons['offers']],
+            'structures' => ['Προτάσεις δομής', self::ICON_STRUCTURES],
             'notify' => ['Ανανεώσεις', self::ICON_RENEWALS],
             'invoices' => ['Υπενθυμίσεις πληρωμών', '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14l-2.5-1.5L14 21l-2.5-1.5L9 21l-2.5-1.5L4 21V5a2 2 0 0 1 2-2z"/><path d="M8 9h6M8 13h8"/><circle cx="17.5" cy="5.5" r="3" fill="currentColor" stroke="none"/></svg>'],
             'maintenance' => ['Συντήρηση sites', '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M14.5 8.5l-3.5 3.5-1.5-1.5"/></svg>'],
@@ -50,24 +50,28 @@ final class Sidebar
             if ($view === 'invoices') $view = 'notify&section=invoices';
             if ($view === 'greetings') $view = 'notify&section=campaigns';
             if ($view === 'maintenance') $view = 'notify&section=sites';
+            if ($view === 'clients') $view = 'notify&section=clients';
             return '<a class="sp-side-link' . $class . '" href="' . Route::_('index.php?option=com_supportplans&view=' . $view . '&tmpl=component&spapp=1&Itemid=' . $itemid) . '">'
                 . '<span class="sp-side-icon">' . $icon . '</span><span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span></a>';
         };
+        // Groups with a heading: fewer, clearer sections.
+        $groups = [
+            '' => ['overview'],
+            'Πελάτες' => ['clients', 'notify', 'invoices'],
+            'Έγγραφα' => ['documents', 'plans', 'offers', 'structures'],
+            'Συντήρηση & επικοινωνία' => ['maintenance', 'greetings'],
+            'Σύστημα' => ['settings', 'activity', 'help', 'changelog'],
+        ];
+        $types = ['plans' => 'plan', 'offers' => 'offer', 'structures' => 'structure'];
         $html = '<nav class="sp-side-nav">';
-        foreach ($items as $view => $item) {
-            [$label, $icon] = $item;
-            $children = $item[2] ?? [];
-            $inGroup = isset($children[$active]);
-            $html .= $link($view, $label, $icon, ($view === $active ? ' is-active' : '') . ($inGroup ? ' is-parent-active' : ''));
-            if ($children) {
-                $html .= '<div class="sp-side-sub">';
-                // Πακέτα / Προσφορές / Προτάσεις δομής: the documents page of that type.
-                $types = ['plans' => 'plan', 'offers' => 'offer', 'structures' => 'structure'];
-                foreach ($children as $cv => [$cl, $ci]) {
-                    $html .= $link('documents&type=' . $types[$cv], $cl, $ci, ' is-sub' . ($cv === $active ? ' is-active' : ''));
-                }
-                $html .= '</div>';
+        foreach ($groups as $title => $keys) {
+            $html .= '<div class="sp-side-group">' . ($title !== '' ? '<div class="sp-side-heading"><span>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</span></div>' : '');
+            foreach ($keys as $view) {
+                [$label, $icon] = $items[$view];
+                $target = isset($types[$view]) ? 'documents&type=' . $types[$view] : $view;
+                $html .= $link($target, $label, $icon, $view === $active ? ' is-active' : '');
             }
+            $html .= '</div>';
         }
         return $html . '</nav>';
     }

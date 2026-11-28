@@ -972,3 +972,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 - Ενέργειες υπηρεσίας: Παραχώρηση (`renewals.complimentary`, εκτός συνόλων), Παύση (`paused`), Επανεκκίνηση, Διακοπή (εκτός καρτέλας), Οριστική διαγραφή.
 - Κεντρικό αρχείο (`notify_archive_email`, Bcc σε όλα εκτός OTP/δοκιμών).
 - OTP συνδέσμων μόνο στο «Προς»· σύνδεσμος πακέτου με OTP στο email πελάτη.
+
+## v1.37.0
+- Ομαδοποιημένο αριστερό μενού· dropdown ενοτήτων με τα κουμπιά δίπλα· καρτέλα πελάτη σε tabs με νέα κεφαλίδα.

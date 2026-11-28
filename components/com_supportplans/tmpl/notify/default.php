@@ -40,32 +40,53 @@ $templates = [
 </header>
 <main class="sp-app"><div class="sp-wrap"><div class="sp-app-layout"><aside class="sp-sidebar">
   <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::head(); ?>
-  <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::nav($this->section === 'invoices' ? 'invoices' : (isset(HtmlView::GREET_SECTIONS[$this->section]) ? 'greetings' : (isset(HtmlView::SITE_SECTIONS[$this->section]) ? 'maintenance' : 'notify'))); ?>
+  <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::nav($this->section === 'invoices' ? 'invoices' : (isset(HtmlView::GREET_SECTIONS[$this->section]) ? 'greetings' : (isset(HtmlView::SITE_SECTIONS[$this->section]) ? 'maintenance' : ($this->section === 'clients' ? 'clients' : 'notify')))); ?>
   <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::bottom(); ?>
 </aside>
 <section class="sp-workspace sp-offers-workspace">
- <?php if (isset(HtmlView::SITE_SECTIONS[$this->section])): ?>
- <nav class="sp-offer-tabs" aria-label="Συντήρηση sites">
-  <?php foreach (HtmlView::SITE_SECTIONS as $key => $label): ?>
-  <a class="sp-offer-tab<?php echo $this->section === $key ? ' is-active' : ''; ?>" href="<?php echo NotifyUi::url('section=' . $key); ?>"><?php echo $e($label); ?></a>
-  <?php endforeach; ?>
- </nav>
- <?php elseif (isset(HtmlView::GREET_SECTIONS[$this->section])): ?>
- <nav class="sp-offer-tabs" aria-label="Ευχές &amp; Αποστολές">
-  <?php foreach (HtmlView::GREET_SECTIONS as $key => $label): ?>
-  <a class="sp-offer-tab<?php echo $this->section === $key ? ' is-active' : ''; ?>" href="<?php echo NotifyUi::url('section=' . $key); ?>"><?php echo $e($label); ?></a>
-  <?php endforeach; ?>
- </nav>
- <?php elseif ($this->section !== 'invoices'): ?>
- <nav class="sp-offer-tabs" aria-label="Ανανεώσεις">
-  <?php foreach (HtmlView::SECTIONS as $key => $label): ?>
-  <a class="sp-offer-tab<?php echo $this->section === $key ? ' is-active' : ''; ?>" href="<?php echo NotifyUi::url($key === 'overview' ? '' : 'section=' . $key); ?>"><?php echo $e($label); ?><?php if ($key === 'log' && ($this->counts['failed'] ?? 0) > 0): ?> <span class="sp-offer-status is-rejected"><?php echo (int) $this->counts['failed']; ?></span><?php endif; ?></a>
-  <?php endforeach; ?>
- </nav>
+ <?php
+ // Section switcher: one tidy drop-down (grouped) instead of a long row of tabs.
+ if (isset(HtmlView::SITE_SECTIONS[$this->section])) {
+     $spArea = 'Συντήρηση sites';
+     $spGroups = ['' => HtmlView::SITE_SECTIONS];
+ } elseif (isset(HtmlView::GREET_SECTIONS[$this->section])) {
+     $spArea = 'Ευχές & Αποστολές';
+     $spGroups = ['' => HtmlView::GREET_SECTIONS];
+ } elseif ($this->section !== 'invoices') {
+     $spArea = 'Πελάτες & ανανεώσεις';
+     $spGroups = [
+         '' => ['overview' => 'Επισκόπηση ανανεώσεων'],
+         'Πελάτες & υπηρεσίες' => ['clients' => 'Πελάτες', 'services' => 'Υπηρεσίες πελατών', 'catalog' => 'Κατάλογος υπηρεσιών'],
+         'Επικοινωνία' => ['reports' => 'Αναφορές maintenance', 'log' => 'Ιστορικό μηνυμάτων'],
+         'Ρυθμίσεις' => ['settings' => 'Ρυθμίσεις email'],
+     ];
+ } else {
+     $spGroups = [];
+ }
+ $spCurrent = '';
+ foreach ($spGroups as $g) if (isset($g[$this->section])) $spCurrent = $g[$this->section];
+ $spFailed = (int) ($this->counts['failed'] ?? 0);
+ ?>
+ <?php if ($spGroups): ?>
+ <div class="sp-n-toolbar" id="sp-n-toolbar">
+  <details class="sp-n-switch">
+   <summary><span class="sp-n-switch-k"><?php echo $e($spArea); ?></span><strong><?php echo $e($spCurrent); ?></strong><?php if ($spFailed && isset($spGroups['Επικοινωνία'])): ?><span class="sp-offer-status is-rejected" title="Μηνύματα που απέτυχαν"><?php echo $spFailed; ?></span><?php endif; ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+   <div class="sp-n-switch-menu">
+    <?php foreach ($spGroups as $gTitle => $gItems): ?>
+    <div class="sp-n-switch-group"><?php if ($gTitle !== ''): ?><span><?php echo $e($gTitle); ?></span><?php endif; ?>
+     <?php foreach ($gItems as $key => $label): ?><a class="<?php echo $this->section === $key ? 'is-active' : ''; ?>" href="<?php echo NotifyUi::url($key === 'overview' ? '' : 'section=' . $key); ?>"><?php echo $e($label); ?><?php if ($key === 'log' && $spFailed): ?> <span class="sp-offer-status is-rejected"><?php echo $spFailed; ?></span><?php endif; ?></a><?php endforeach; ?>
+    </div>
+    <?php endforeach; ?>
+   </div>
+  </details>
+ </div>
  <?php endif; ?>
  <script>function spSubmit(task){var f=document.getElementById('adminForm');if(!f)return;if(!f.reportValidity||f.reportValidity()){f.querySelector('input[name="task"]').value=task;f.submit();}}</script>
  <script>window.spCustomVariables=function(){return <?php echo json_encode([['{greeting}','Προσφώνηση (π.χ. Αγαπητέ/ή πελάτη)'],['{client_name}','Όνομα πελάτη'],['{client_company}','Εταιρεία πελάτη'],['{service}','Υπηρεσία'],['{label}','Domain / περιγραφή'],['{expiry_date}','Ημ/νία λήξης'],['{expiry_phrase}','«λήγει σε 7 ημέρες»'],['{price}','Τιμή'],['{duration}','Διάρκεια'],['{period}','Περίοδος αναφοράς'],['{services_list}','Λίστα υπηρεσιών πελάτη']], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;};</script>
 <?php echo $this->loadTemplate($templates[$this->section]); ?>
+<script>(function(){var t=document.getElementById('sp-n-toolbar'),a=document.querySelector('.sp-workspace > .sp-standalone-actions');if(t&&a){a.classList.add('is-in-toolbar');t.appendChild(a);}
+document.addEventListener('click',function(ev){document.querySelectorAll('details.sp-n-switch[open]').forEach(function(d){if(!d.contains(ev.target))d.open=false;});});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape')document.querySelectorAll('details.sp-n-switch[open]').forEach(function(d){d.open=false;});});})();</script>
 </section></div></div></main>
 </div>
 <?php echo \Support\Component\Supportplans\Site\Helper\Assets::js('offers-editor.js'); ?>
