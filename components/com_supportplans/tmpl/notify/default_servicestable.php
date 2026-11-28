@@ -16,41 +16,42 @@ if ($this->section === 'services') {
 }
 $vatOn = 1 + Notify::vatRate() / 100;
 ?>
-<div class="table-responsive"><table class="table sp-offer-table">
-  <thead><tr><?php if ($showClient): ?><th>Πελάτης</th><?php endif; ?><th>Υπηρεσία</th><th>Λήξη</th><th class="sp-num">Τιμή (προ ΦΠΑ)</th><th>Κατάσταση</th><th>Επόμενη υπενθύμιση</th><th></th></tr></thead>
+<div class="table-responsive"><table class="table sp-offer-table sp-n-svctable">
+  <thead><tr><?php if ($showClient): ?><th>Πελάτης</th><?php endif; ?><th>Υπηρεσία</th><th>Λήξη</th><th class="sp-num">Τιμή <small>(προ ΦΠΑ)</small></th><th>Επόμενη υπενθύμιση</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $s): ?>
     <tr>
       <?php if ($showClient): ?><td><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id); ?>"><?php echo $e(Notify::clientLabel($s, 'client_')); ?></a></td><?php endif; ?>
-      <td><a href="<?php echo NotifyUi::url('section=services&id=' . (int) $s->id); ?>"><strong><?php echo $e($s->service_name ?: '(διαγραμμένη υπηρεσία)'); ?></strong></a><?php if ($s->label !== ''): ?><br><small class="text-muted"><?php echo $e($s->label); ?></small><?php endif; ?></td>
-      <td><?php echo NotifyUi::expiry($s->expiry_date, $s->status); ?>
+      <td><a href="<?php echo NotifyUi::url('section=services&id=' . (int) $s->id); ?>"><strong><?php echo $e($s->service_name ?: '(διαγραμμένη υπηρεσία)'); ?></strong></a><?php if ($s->label !== ''): ?><br><small class="text-muted"><?php echo $e($s->label); ?></small><?php endif; ?><?php if ($s->status !== 'active'): ?><br><?php echo NotifyUi::status($s->status, Notify::SERVICE_STATUSES); ?><?php endif; ?></td>
+      <td><?php echo NotifyUi::expiry($s->expiry_date, $s->status, true); ?>
         <?php if (!empty($s->last_paid_on) && (string) $s->last_new_expiry === (string) $s->expiry_date): ?><br><small class="text-muted">με «Πληρώθηκε» <?php echo $e(Notify::dateGr($s->last_paid_on)); ?>, από <?php echo $e(Notify::dateGr($s->last_old_expiry)); ?> · <a href="<?php echo NotifyUi::url('section=services&id=' . (int) $s->id); ?>#sp-n-pay">αναίρεση</a></small><?php endif; ?></td>
       <td class="sp-num"><?php echo $e(Notify::money($s->price)); ?><?php if ($s->price !== null): ?><br><small class="text-muted"><?php echo $e(Notify::durationLabel((int) $s->duration_months)); ?></small><?php endif; ?></td>
-      <td><?php echo NotifyUi::status($s->status, Notify::SERVICE_STATUSES); ?></td>
       <td><?php $sch = $this->schedule[(int) $s->id] ?? null; ?>
         <?php if (!(int) $s->auto_remind || !$s->expiry_date): ?><span class="text-muted">—</span>
         <?php elseif (!$sch || !$sch['date']): ?><span class="text-muted">καμία</span>
         <?php else: ?><?php echo $e(($sch['date'] === Notify::today() ? 'σήμερα' : Notify::dateGr($sch['date'])) . (Notify::sendTimeLabel() !== '' ? ' ' . Notify::sendTimeLabel() : '')); ?><?php if ($sch['size'] > 1): ?><br><small class="text-muted">μαζί με <?php echo $sch['size'] - 1; ?> ακόμα</small><?php endif; ?><?php endif; ?>
         <br><small class="text-muted" title="Ημέρες υπενθύμισης"><?php echo (int) $s->auto_remind && $s->expiry_date ? $e(implode(', ', Notify::reminderDays($s))) : ''; ?></small></td>
-      <td class="sp-num sp-row-actions">
-        <?php if ($s->expiry_date): ?>
+      <td class="sp-num sp-row-actions sp-n-rowact">
+        <?php $end = ['id' => (int) $s->id, 'name' => Notify::serviceFull($s) . ($showClient ? ' · ' . Notify::clientLabel($s, 'client_') : ''),
+            'expiry' => (string) $s->expiry_date, 'expiryGr' => Notify::dateGr($s->expiry_date), 'next' => Notify::nextExpiry($s), 'duration' => Notify::durationLabel((int) $s->duration_months)];
+          $acts = $s->status === 'paused' ? ['resume' => 'Επανεκκίνηση…', 'cancel' => 'Διακοπή…'] : ($s->status === 'cancelled' ? ['delete' => 'Οριστική διαγραφή…'] : ['comp' => 'Παραχώρηση…', 'pause' => 'Παύση…', 'cancel' => 'Διακοπή…']); ?>
+        <?php if ($s->expiry_date && $s->status !== 'cancelled'): ?>
           <?php $pay = ['id' => (int) $s->id, 'name' => Notify::serviceFull($s), 'client' => $showClient ? Notify::clientLabel($s, 'client_') : '', 'expiry' => (string) $s->expiry_date,
               'expiryGr' => Notify::dateGr($s->expiry_date), 'next' => Notify::nextExpiry($s), 'min' => Notify::addDays($s->expiry_date, 1), 'duration' => Notify::durationLabel((int) $s->duration_months),
               'vat' => $s->price !== null ? number_format(round((float) $s->price * $vatOn, 2), 2, ',', '') . ' με ΦΠΑ' : '']; ?>
           <button type="button" class="btn btn-sm btn-outline-primary" data-pay="<?php echo $e(json_encode($pay, JSON_UNESCAPED_UNICODE)); ?>" title="Καταχώρηση πληρωμής: η λήξη μετακινείται και οι υπενθυμίσεις σταματούν">Πληρώθηκε…</button>
-          <?php if ($s->status === 'active'): ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id . '&remind=' . (int) $s->id); ?>#sp-n-remind">Υπενθύμιση…</a><?php endif; ?>
         <?php endif; ?>
-        <a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=reports&mode=new&service=' . (int) $s->id); ?>">Αναφορά</a>
-        <?php $end = ['id' => (int) $s->id, 'name' => Notify::serviceFull($s) . ($showClient ? ' · ' . Notify::clientLabel($s, 'client_') : ''),
-            'expiry' => (string) $s->expiry_date, 'expiryGr' => Notify::dateGr($s->expiry_date), 'next' => Notify::nextExpiry($s), 'duration' => Notify::durationLabel((int) $s->duration_months)];
-          $acts = $s->status === 'paused' ? ['resume' => 'Επανεκκίνηση…', 'cancel' => 'Διακοπή…'] : ($s->status === 'cancelled' ? ['delete' => 'Οριστική διαγραφή…'] : ['comp' => 'Παραχώρηση…', 'pause' => 'Παύση…', 'cancel' => 'Διακοπή…']); ?>
-        <details class="sp-n-act"><summary class="btn btn-sm btn-outline-secondary">Ενέργειες ▾</summary><div>
+        <details class="sp-n-act"><summary class="sp-n-more" title="Περισσότερες ενέργειες" aria-label="Περισσότερες ενέργειες"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary><div>
+          <?php if ($s->expiry_date && $s->status === 'active'): ?><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id . '&remind=' . (int) $s->id); ?>#sp-n-remind">✉ Υπενθύμιση…</a><?php endif; ?>
+          <a href="<?php echo NotifyUi::url('section=reports&mode=new&service=' . (int) $s->id); ?>">📄 Αναφορά maintenance</a>
+          <a href="<?php echo NotifyUi::url('section=services&id=' . (int) $s->id); ?>">✎ Επεξεργασία υπηρεσίας</a>
+          <hr>
           <?php foreach ($acts as $mode => $label): ?><button type="button" class="<?php echo in_array($mode, ['cancel', 'delete'], true) ? 'is-danger' : ''; ?>" data-end="<?php echo $e(json_encode($end + ['mode' => $mode], JSON_UNESCAPED_UNICODE)); ?>"><?php echo $e($label); ?></button><?php endforeach; ?>
         </div></details>
       </td>
     </tr>
   <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="7" class="text-muted">Δεν υπάρχουν υπηρεσίες.</td></tr><?php endif; ?>
+  <?php if (!$rows): ?><tr><td colspan="6" class="text-muted">Δεν υπάρχουν υπηρεσίες.</td></tr><?php endif; ?>
   </tbody>
 </table></div>
 <?php if (empty($GLOBALS['spPayDialog'])): $GLOBALS['spPayDialog'] = true; ?>
@@ -101,6 +102,18 @@ $vatOn = 1 + Notify::vatRate() / 100;
     dlg.querySelector('[data-end-submit]').disabled = true;
   });
   document.addEventListener('click', function (ev) { document.querySelectorAll('details.sp-n-act[open]').forEach(function (d) { if (!d.contains(ev.target)) d.open = false; }); });
+  // The menu floats above the table (fixed), so the table's scrolling box never cuts it.
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target; if (!d.matches || !d.matches('details.sp-n-act') || !d.open) return;
+    document.querySelectorAll('details.sp-n-act[open]').forEach(function (o) { if (o !== d) o.open = false; });
+    var m = d.querySelector(':scope > div'), r = d.querySelector('summary').getBoundingClientRect();
+    m.style.position = 'fixed'; m.style.right = 'auto'; m.style.visibility = 'hidden';
+    var w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+    m.style.top = (r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    m.style.visibility = '';
+  }, true);
+  window.addEventListener('scroll', function () { document.querySelectorAll('details.sp-n-act[open]').forEach(function (d) { d.open = false; }); }, true);
 })();
 </script>
 <dialog class="sp-n-paydlg" id="sp-n-paydlg" aria-label="Πληρώθηκε">

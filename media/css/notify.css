@@ -295,3 +295,24 @@ html body .sp-saas-root .sp-n-toolbar .is-in-toolbar .btn-outline-primary{color:
 html body .sp-saas-root .sp-n-toolbar .is-in-toolbar .btn-outline-danger{color:#d92d20!important}
 html body .sp-saas-root .sp-n-toolbar .is-in-toolbar .btn-outline-danger:hover{border-color:#fda29b!important;background:#fef3f2!important}
 html body .sp-saas-root .sp-n-toolbar .is-in-toolbar form{margin:0;display:inline-flex}
+/* Row actions: "Πληρώθηκε…" + ⋯ menu (v1.37.1) */
+html body .sp-saas-root td.sp-n-rowact{white-space:nowrap;width:1%}
+td.sp-n-rowact>*{vertical-align:middle}
+.sp-saas-root .sp-n-more{display:inline-flex!important;align-items:center;justify-content:center;width:34px;height:32px;margin-left:4px;border:1px solid #d6dce8;border-radius:9px;background:#fff;cursor:pointer}
+.sp-saas-root .sp-n-more:hover,.sp-n-act[open]>.sp-n-more{border-color:#93b4f5;background:#f5f8ff}
+.sp-n-more svg{width:18px;height:18px;fill:#475467}
+.sp-n-act>div{min-width:230px!important;z-index:1000!important}
+.sp-saas-root .sp-n-act>div>a{display:block;padding:8px 10px;border-radius:7px;font-size:13.5px;color:#344054!important;text-decoration:none!important;white-space:nowrap;text-align:left}
+.sp-saas-root .sp-n-act>div>a:hover{background:#f2f4f7}
+.sp-n-act>div>hr{margin:5px 4px;border:0;border-top:1px solid #eef0f4}
+/* Compact services table (v1.37.1) */
+html body .sp-saas-root .sp-n-svctable th,html body .sp-saas-root .sp-n-svctable td{padding:10px 9px!important;font-size:13.5px}
+.sp-n-svctable th small{font-weight:500;color:#98a2b3}
+.sp-n-svctable td:first-child{min-width:120px}
+.sp-n-exp{display:inline-flex!important;flex-direction:column;align-items:flex-start;gap:0;line-height:1.25;padding:4px 10px!important;border-radius:10px!important;white-space:nowrap}
+.sp-n-exp b{font-weight:700}
+.sp-n-exp small{font-size:11.5px;font-weight:600;opacity:.85}
+.sp-n-svctable td:nth-last-child(2){min-width:100px}
+html body .sp-saas-root .sp-n-svctable td:first-child{max-width:190px;overflow-wrap:anywhere}
+html body .sp-saas-root .sp-n-svctable td:nth-child(2){max-width:230px}
+html body .sp-saas-root .sp-n-act>div>a,html body .sp-saas-root .sp-n-act>div>button{font-weight:500!important;font-size:13.5px!important;color:#344054!important;line-height:1.3}html body .sp-saas-root .sp-n-act>div>button.is-danger{color:#d92d20!important}

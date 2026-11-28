@@ -35,26 +35,30 @@ final class NotifyUi
         return '<span class="sp-offer-status is-' . ($map[$status] ?? 'draft') . '">' . self::e($labels[$status] ?? $status) . '</span>';
     }
 
-    public static function expiry(?string $ymd, string $status = 'active'): string
+    public static function expiry(?string $ymd, string $status = 'active', bool $stacked = false): string
     {
         if (!$ymd) {
             return '<span class="sp-offer-status">χωρίς λήξη</span>';
         }
         $d = Notify::daysUntil($ymd);
         $date = self::e(Notify::dateGr($ymd));
+        // $stacked: the date, and under it the days (narrow tables).
+        $pill = static fn(string $cls, string $note) => $stacked
+            ? '<span class="sp-offer-status sp-n-exp ' . $cls . '"><b>' . $date . '</b>' . ($note !== '' ? '<small>' . $note . '</small>' : '') . '</span>'
+            : '<span class="sp-offer-status ' . $cls . '">' . $date . ($note !== '' ? ' · ' . $note : '') . '</span>';
         if ($status !== 'active' || $d === null) {
-            return '<span class="sp-offer-status">' . $date . '</span>';
+            return $pill('', '');
         }
         if ($d < 0) {
-            return '<span class="sp-offer-status is-rejected">' . $date . ' · έληξε πριν ' . abs($d) . ' ημ.</span>';
+            return $pill('is-rejected', 'έληξε πριν ' . abs($d) . ' ημ.');
         }
         if ($d === 0) {
-            return '<span class="sp-offer-status sp-n-warn">' . $date . ' · σήμερα</span>';
+            return $pill('sp-n-warn', 'σήμερα');
         }
         if ($d === 1) {
-            return '<span class="sp-offer-status sp-n-warn">' . $date . ' · αύριο</span>';
+            return $pill('sp-n-warn', 'αύριο');
         }
-        return '<span class="sp-offer-status ' . ($d <= 30 ? 'sp-n-warn' : 'is-accepted') . '">' . $date . ' · σε ' . $d . ' ημ.</span>';
+        return $pill($d <= 30 ? 'sp-n-warn' : 'is-accepted', 'σε ' . $d . ' ημ.');
     }
 
     /** Sandboxed preview of an e-mail (no scripts, no access to the Service Hub). */

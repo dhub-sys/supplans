@@ -975,3 +975,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.37.0
 - Ομαδοποιημένο αριστερό μενού· dropdown ενοτήτων με τα κουμπιά δίπλα· καρτέλα πελάτη σε tabs με νέα κεφαλίδα.
+
+## v1.37.1
+- Πίνακας υπηρεσιών: «Πληρώθηκε…» + μενού «⋯» (fixed θέση), συμπαγής διάταξη που χωρά σε 1280px.
