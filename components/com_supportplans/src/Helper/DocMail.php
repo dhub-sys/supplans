@@ -192,8 +192,9 @@ final class DocMail
         $log->link_expires = $expires;
         $db->insertObject(self::T_SENDS, $log);
         if ($link !== '') {
-            // Protection of the link: code by email to the recipients, and expiry (this send's settings).
-            $allowed = array_values(array_unique(array_merge(DocGate::emails($doc), $to, $cc)));
+            // Protection of the link: the code goes only to the recipients of this send ("Προς"),
+            // never to cc addresses or earlier recipients; expiry as set in this send.
+            $allowed = array_values(array_unique(array_map('strtolower', $to)));
             $q = $db->getQuery(true)->update($db->quoteName($c['table']))
                 ->set($db->quoteName('share_otp') . '=' . ($otp ? 1 : 0))
                 ->set($db->quoteName('share_expires') . '=' . ($expires ? $db->quote($expires) : 'NULL'))
@@ -230,6 +231,8 @@ final class DocMail
             $clientMails[] = ['email' => (string) $cl->email, 'label' => trim((string) $cl->name . ((string) $cl->company !== '' ? ' · ' . $cl->company : ''))];
             if ($to === '' && $cust !== '' && in_array($cust, [mb_strtolower(trim((string) $cl->name)), mb_strtolower(trim((string) $cl->company))], true)) $to = (string) $cl->email;
         }
+        // The client linked to the document (or with its name) first.
+        if (($linked = Documents::clientFor($type, $doc)) && trim((string) $linked->email) !== '') $to = (string) $linked->email;
         if ($to === '' && $sends) $to = (string) $sends[0]->to_email;
         if ($to === '') $to = $defaultTo;
         $number = self::number($type, $doc);
@@ -258,7 +261,7 @@ final class DocMail
    <div class="sp-send-what">
     <label class="sp-check"><input type="checkbox" name="with_link" value="1" checked data-link-toggle> Σύνδεσμος προβολής <small>— ο πελάτης βλέπει το έγγραφο online και το εκτυπώνει / αποθηκεύει σε Pdf</small></label>
     <div class="sp-send-protect" data-link-opts>
-     <label class="sp-check"><input type="checkbox" name="link_otp" value="1"<?php echo $otpDefault ? ' checked' : ''; ?>> Προστασία με κωδικό μίας χρήσης <small>— πριν το δει, ο πελάτης λαμβάνει κωδικό στο email του</small></label>
+     <label class="sp-check"><input type="checkbox" name="link_otp" value="1"<?php echo $otpDefault ? ' checked' : ''; ?>> Προστασία με κωδικό μίας χρήσης <small>— πριν το δει, στέλνεται κωδικός <b>μόνο στο email «Προς»</b> (όχι στην κοινοποίηση). Αν ο σύνδεσμος προωθηθεί, δεν ανοίγει χωρίς τον κωδικό.</small></label>
      <label class="sp-send-days">Λήξη συνδέσμου<select name="link_days"><?php foreach ([0 => 'Χωρίς λήξη', 7 => 'Σε 7 ημέρες', 14 => 'Σε 14 ημέρες', 30 => 'Σε 30 ημέρες', 60 => 'Σε 60 ημέρες', 90 => 'Σε 90 ημέρες'] as $d => $dl): ?><option value="<?php echo $d; ?>"<?php echo $d === $daysDefault ? ' selected' : ''; ?>><?php echo $dl; ?></option><?php endforeach; ?></select></label>
     </div>
     <div class="sp-send-file">

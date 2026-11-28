@@ -31,7 +31,7 @@ final class NotifyUi
 
     public static function status(string $status, array $labels): string
     {
-        $map = ['active' => 'accepted', 'sent' => 'accepted', 'queued' => 'sent', 'sending' => 'sent', 'failed' => 'rejected', 'suspended' => 'rejected', 'draft' => 'draft'];
+        $map = ['active' => 'accepted', 'sent' => 'accepted', 'queued' => 'sent', 'sending' => 'sent', 'failed' => 'rejected', 'suspended' => 'rejected', 'draft' => 'draft', 'paused' => 'paused', 'cancelled' => 'rejected'];
         return '<span class="sp-offer-status is-' . ($map[$status] ?? 'draft') . '">' . self::e($labels[$status] ?? $status) . '</span>';
     }
 

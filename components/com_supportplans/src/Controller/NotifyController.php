@@ -501,8 +501,13 @@ class NotifyController extends BaseController
     }
 
     /**
-     * "Διακοπή…" of a client service (the client does not renew): cancelled (reminders stop at
-     * once, the history stays) or deleted for good. Optional note, kept in the service notes.
+     * "Ενέργειες" of a client service:
+     *  - comp (Παραχώρηση): renewed for the next period without charge; not a payment nor a loss;
+     *  - pause (Παύση): stopped until further notice, no reminders, not in the totals;
+     *  - resume (Επανεκκίνηση): active again with a new expiry;
+     *  - cancel (Διακοπή): the client does not renew; leaves the client card (history kept);
+     *  - delete: removed for good with its history.
+     * Optional note, kept in the service notes.
      */
     public function endService(): void
     {
@@ -516,18 +521,62 @@ class NotifyController extends BaseController
             return;
         }
         $name = Notify::serviceFull($s);
-        if ($this->input->post->getCmd('mode', 'cancel') === 'delete') {
-            $this->removeService($id);
-            $this->msg('Η υπηρεσία «' . $name . '» διαγράφηκε οριστικά.');
-        } else {
-            $note = trim((string) $this->input->post->getString('note', ''));
-            $line = Notify::dateGr(Notify::today()) . ': Ακύρωση — ο πελάτης δεν ανανεώνει' . ($note !== '' ? ' (' . $note . ')' : '') . '.';
-            $notes = trim(trim((string) $s->notes) . "\n" . $line);
-            $this->store(Notify::T_SERVICES, ['status' => 'cancelled', 'notes' => mb_substr($notes, 0, 5000)], $id);
-            Notify::cancelQueuedRenewals($id, 'Η υπηρεσία ακυρώθηκε (ο πελάτης δεν ανανεώνει).');
-            $this->msg('Η υπηρεσία «' . $name . '» ακυρώθηκε: δεν θα σταλούν άλλες υπενθυμίσεις γι\' αυτήν. Οι υπόλοιπες υπηρεσίες του πελάτη συνεχίζουν κανονικά.');
+        $mode = $this->input->post->getCmd('mode', 'cancel');
+        $note = trim((string) $this->input->post->getString('note', ''));
+        $addNote = function (string $what) use ($s, $id, $note): void {
+            $line = Notify::dateGr(Notify::today()) . ': ' . $what . ($note !== '' ? ' (' . $note . ')' : '') . '.';
+            $this->store(Notify::T_SERVICES, ['notes' => mb_substr(trim(trim((string) $s->notes) . "\n" . $line), 0, 5000)], $id);
+        };
+        switch ($mode) {
+            case 'delete':
+                $this->removeService($id);
+                $this->msg('Η υπηρεσία «' . $name . '» διαγράφηκε οριστικά.');
+                break;
+            case 'comp':
+                $new = Notify::parseDate($this->input->post->getString('new_expiry', '')) ?: Notify::nextExpiry($s);
+                Notify::renew($id, $new, Notify::today(), 0.0, $note !== '' ? $note : 'Παραχώρηση', true);
+                $addNote('Παραχώρηση έως ' . Notify::dateGr($new) . ' χωρίς χρέωση');
+                $this->msg('Παραχώρηση: η «' . $name . '» ανανεώθηκε έως ' . Notify::dateGr($new) . ' χωρίς χρέωση. Δεν μετρά ούτε ως είσπραξη ούτε ως απώλεια· στον επόμενο κύκλο χρεώνεται κανονικά.');
+                break;
+            case 'pause':
+                $this->store(Notify::T_SERVICES, ['status' => 'paused'], $id);
+                Notify::cancelQueuedRenewals($id, 'Η υπηρεσία μπήκε σε παύση.');
+                $addNote('Παύση μέχρι νεοτέρας');
+                $this->msg('Η «' . $name . '» είναι σε παύση: δεν στέλνονται υπενθυμίσεις και δεν μετρά στα σύνολα. Με «Επανεκκίνηση» ορίζετε νέα ημερομηνία λήξης.');
+                break;
+            case 'resume':
+                $new = Notify::parseDate($this->input->post->getString('new_expiry', ''));
+                if ($new === '') {
+                    $this->msg('Ορίστε τη νέα ημερομηνία λήξης.', 'error');
+                    break;
+                }
+                $this->store(Notify::T_SERVICES, ['status' => 'active', 'expiry_date' => $new], $id);
+                $addNote('Επανεκκίνηση, νέα λήξη ' . Notify::dateGr($new));
+                $this->msg('Η «' . $name . '» είναι ξανά ενεργή, με λήξη ' . Notify::dateGr($new) . '.');
+                break;
+            default:
+                $this->store(Notify::T_SERVICES, ['status' => 'cancelled'], $id);
+                Notify::cancelQueuedRenewals($id, 'Η υπηρεσία διακόπηκε (ο πελάτης δεν ανανεώνει).');
+                $addNote('Διακοπή — ο πελάτης δεν ανανεώνει');
+                $this->msg('Η «' . $name . '» διακόπηκε και αφαιρέθηκε από την καρτέλα του πελάτη. Δεν θα σταλούν άλλες υπενθυμίσεις γι\' αυτήν· οι υπόλοιπες υπηρεσίες συνεχίζουν κανονικά.');
         }
         $this->go($back);
+    }
+
+    /** Links a document (plan / offer / structure) to a client, or unlinks it (client_id 0). */
+    public function linkDoc(): void
+    {
+        $this->guard();
+        $key = (string) $this->input->post->getString('doc_key', '');
+        [$type, $doc] = $key !== '' ? array_pad(explode(':', $key, 2), 2, '0') : [$this->input->post->getCmd('type', ''), (string) $this->input->post->getInt('doc', 0)];
+        $clientId = $this->input->post->getInt('client_id', 0);
+        if (!isset(\Support\Component\Supportplans\Site\Helper\Documents::TYPES[$type]) || (int) $doc <= 0) {
+            $this->msg('Το έγγραφο δεν βρέθηκε.', 'error');
+        } else {
+            \Support\Component\Supportplans\Site\Helper\Documents::link($type, (int) $doc, $clientId);
+            $this->msg($clientId ? 'Το έγγραφο συνδέθηκε με τον πελάτη.' : 'Το έγγραφο αποσυνδέθηκε από τον πελάτη.');
+        }
+        $this->go('section=clients&id=' . ($clientId ?: $this->input->post->getInt('back_client', 0)) . '#sp-c-docs');
     }
 
     /**
@@ -935,6 +984,7 @@ class NotifyController extends BaseController
             'notify_from_email' => $this->email('notify_from_email'),
             'notify_reply_to' => $this->email('notify_reply_to'),
             'notify_bcc' => $this->email('notify_bcc'),
+            'notify_archive_email' => $this->email('notify_archive_email'),
             'notify_greeting' => rtrim($this->str('notify_greeting'), ' ,'),
             'notify_paid_notice' => mb_substr(trim($this->text('notify_paid_notice')), 0, 2000),
             'notify_paid_notice_multi' => mb_substr(trim($this->text('notify_paid_notice_multi')), 0, 2000),

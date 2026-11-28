@@ -23,6 +23,10 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
    <label>Γενική προσφώνηση <code>{greeting}</code><input name="notify_greeting" value="<?php echo $e($v('notify_greeting')); ?>" placeholder="Αγαπητέ/ή πελάτη"></label>
    <label>Κρυφή κοινοποίηση υπενθυμίσεων<input type="email" name="notify_bcc" value="<?php echo $e($v('notify_bcc')); ?>" placeholder="αντίγραφο σε εσάς"></label>
   </div>
+  <div class="sp-cc-archive" id="sp-archive">
+   <label>📥 Κεντρικό αρχείο μηνυμάτων<input type="email" name="notify_archive_email" value="<?php echo $e($v('notify_archive_email')); ?>" placeholder="π.χ. archive@…"></label>
+   <p class="sp-n-help">Κρυφό αντίγραφο (Bcc) <b>κάθε</b> μηνύματος προς πελάτες: υπενθυμίσεις ανανέωσης και πληρωμών, προσφορές, προτάσεις δομής, πακέτα, αναφορές, ευχές, αποστολές, ενημερώσεις sites. Δεν περιλαμβάνονται οι κωδικοί μίας χρήσης (OTP) και τα δοκιμαστικά. Κενό = χωρίς αρχείο.</p>
+  </div>
   <p class="sp-n-help">Κενά πεδία = οι ρυθμίσεις email του Joomla (Καθολική ρύθμιση → Διακομιστής → Ταχυδρομείο). Χρησιμοποιήστε SMTP και διεύθυνση στο domain σας, με σωστά SPF, DKIM και DMARC, ώστε τα μηνύματα να μην πηγαίνουν στα spam.</p>
  </div>
  <div class="sp-card" id="sp-doc-senders">

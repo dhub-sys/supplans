@@ -21,9 +21,20 @@ final class ShareController extends BaseController
         $plan = $this->plan();
         if ($plan) {
             $this->setToken((int) $plan->id, ShareLink::newToken());
-            Factory::getApplication()->enqueueMessage($plan->share_token !== ''
+            // Protection: one-time code only to the client's email.
+            $email = trim((string) $this->input->post->getString('otp_email', ''));
+            $otp = $this->input->post->getInt('share_otp', 0) === 1 && filter_var($email, FILTER_VALIDATE_EMAIL);
+            $db = Factory::getContainer()->get('DatabaseDriver');
+            $db->setQuery($db->getQuery(true)->update($db->quoteName('#__supportplans_plans'))
+                ->set($db->quoteName('share_otp') . '=' . ($otp ? 1 : 0))
+                ->set($db->quoteName('share_emails') . '=' . $db->quote($otp ? strtolower($email) : ''))
+                ->where('id=' . (int) $plan->id))->execute();
+            Factory::getApplication()->enqueueMessage(($plan->share_token !== ''
                 ? 'Δημιουργήθηκε νέος σύνδεσμος. Ο προηγούμενος δεν λειτουργεί πλέον.'
-                : 'Δημιουργήθηκε ο σύνδεσμος για τον πελάτη.');
+                : 'Δημιουργήθηκε ο σύνδεσμος για τον πελάτη.') . ($otp ? ' Για την προβολή θα ζητείται κωδικός, που στέλνεται μόνο στο ' . $email . '.' : ''));
+            if ($this->input->post->getInt('share_otp', 0) === 1 && !$otp) {
+                Factory::getApplication()->enqueueMessage('Ο σύνδεσμος δεν προστατεύεται με κωδικό: συμπληρώστε έγκυρο email πελάτη.', 'warning');
+            }
         }
         $this->back($plan);
     }
@@ -71,7 +82,7 @@ final class ShareController extends BaseController
             . '<a href="' . $esc($link) . '" style="color:#6b7280;word-break:break-all">' . $esc($link) . '</a></p>'
             . '<p style="margin-top:24px">' . $esc($brand['name']) . '</p></div>';
         try {
-            $mailer = Factory::getMailer();
+            $mailer = \Support\Component\Supportplans\Site\Helper\Notify::senderMailer('plan');
             $mailer->addRecipient($to);
             $mailer->setSubject($subject);
             $mailer->isHtml(true);

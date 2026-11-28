@@ -74,26 +74,80 @@ final class Documents
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
         $rows = [];
-        foreach ($db->setQuery($db->getQuery(true)->select('id, sequence_no, form_number, purchase_date, customer_name, plan_type, supported_websites, status')->from($db->quoteName('#__supportplans_plans')))->loadObjectList() as $p) {
+        foreach ($db->setQuery($db->getQuery(true)->select('id, sequence_no, form_number, purchase_date, customer_name, plan_type, supported_websites, status, client_id')->from($db->quoteName('#__supportplans_plans')))->loadObjectList() as $p) {
             // Packages created before the shared numbering may have no number: their sequence then.
             $rows[] = ['type' => 'plan', 'id' => (int) $p->id, 'number' => trim((string) $p->form_number) ?: (string) $p->sequence_no, 'date' => (string) $p->purchase_date,
                 'customer' => (string) $p->customer_name, 'title' => trim((string) $p->plan_type . ((string) $p->supported_websites !== '' ? ' · ' . $p->supported_websites : ''), ' ·'),
                 'status' => $p->status === 'completed' ? 'accepted' : 'sent', 'statusLabel' => $p->status === 'completed' ? 'Ολοκληρωμένο' : 'Ενεργό',
-                'open' => 'view=plans&plan_id=' . (int) $p->id, 'pdf' => 'view=report&plan_id=' . (int) $p->id];
+                'open' => 'view=plans&plan_id=' . (int) $p->id, 'pdf' => 'view=report&plan_id=' . (int) $p->id, 'client_id' => (int) $p->client_id, 'amount' => null];
         }
-        foreach ($db->setQuery($db->getQuery(true)->select('id, offer_number, offer_date, customer_name, project_name, status')->from($db->quoteName('#__supportplans_offers')))->loadObjectList() as $o) {
+        foreach ($db->setQuery($db->getQuery(true)->select('id, offer_number, offer_date, customer_name, project_name, status, client_id')->from($db->quoteName('#__supportplans_offers')))->loadObjectList() as $o) {
             $rows[] = ['type' => 'offer', 'id' => (int) $o->id, 'number' => trim((string) $o->offer_number), 'date' => (string) $o->offer_date,
                 'customer' => (string) $o->customer_name, 'title' => (string) $o->project_name, 'status' => (string) $o->status, 'statusLabel' => OfferHelper::statusLabel((string) $o->status),
-                'open' => 'view=offers&id=' . (int) $o->id, 'pdf' => 'view=offerdoc&id=' . (int) $o->id];
+                'open' => 'view=offers&id=' . (int) $o->id, 'pdf' => 'view=offerdoc&id=' . (int) $o->id, 'client_id' => (int) $o->client_id];
         }
-        foreach ($db->setQuery($db->getQuery(true)->select('id, number, proposal_date, customer_name, project_name, status')->from($db->quoteName(Structure::T)))->loadObjectList() as $s) {
+        foreach ($db->setQuery($db->getQuery(true)->select('id, number, proposal_date, customer_name, project_name, status, client_id')->from($db->quoteName(Structure::T)))->loadObjectList() as $s) {
             $rows[] = ['type' => 'structure', 'id' => (int) $s->id, 'number' => trim((string) $s->number), 'date' => (string) $s->proposal_date,
                 'customer' => (string) $s->customer_name, 'title' => (string) $s->project_name, 'status' => (string) $s->status, 'statusLabel' => OfferHelper::statusLabel((string) $s->status),
-                'open' => 'view=structures&id=' . (int) $s->id, 'pdf' => 'view=structuredoc&id=' . (int) $s->id];
+                'open' => 'view=structures&id=' . (int) $s->id, 'pdf' => 'view=structuredoc&id=' . (int) $s->id, 'client_id' => (int) $s->client_id];
         }
         usort($rows, static function ($a, $b) {
             return [self::sortValue($b['number']), $b['date'], $b['id']] <=> [self::sortValue($a['number']), $a['date'], $a['id']];
         });
         return $rows;
+    }
+
+    /** Lower case, no accents, single spaces: "Γιώργος  Π." -> "γιωργος π." */
+    public static function norm(string $v): string
+    {
+        $v = mb_strtolower(trim($v));
+        $v = strtr($v, ['ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι', 'ό' => 'ο', 'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ']);
+        return trim((string) preg_replace('/\s+/u', ' ', $v));
+    }
+
+    /** Names a document's customer may be written as for this client (name, company, "name (company)"). */
+    private static function names(object $client): array
+    {
+        return array_values(array_filter(array_unique([self::norm((string) $client->name), self::norm((string) ($client->company ?? '')), self::norm(Notify::clientLabel($client))]), 'strlen'));
+    }
+
+    /**
+     * The documents of a client: linked to it (client_id), or not linked to any client and with
+     * the client's name or company as customer ('auto' => true).
+     */
+    public static function forClient(object $client): array
+    {
+        $names = self::names($client);
+        $out = [];
+        foreach (self::all() as $d) {
+            if ((int) $d['client_id'] === (int) $client->id) {
+                $out[] = $d + ['auto' => false];
+            } elseif (!(int) $d['client_id'] && $names && in_array(self::norm($d['customer']), $names, true)) {
+                $out[] = $d + ['auto' => true];
+            }
+        }
+        return $out;
+    }
+
+    /** The client of a document: its link, else a client with the customer's name. */
+    public static function clientFor(string $type, object $doc): ?object
+    {
+        if ((int) ($doc->client_id ?? 0) > 0 && ($c = Notify::client((int) $doc->client_id))) {
+            return $c;
+        }
+        $n = self::norm((string) ($doc->customer_name ?? ''));
+        if ($n === '') return null;
+        foreach (Notify::clients() as $c) {
+            if (in_array($n, self::names($c), true)) return $c;
+        }
+        return null;
+    }
+
+    /** Links (or unlinks, $clientId 0) a document to a client. */
+    public static function link(string $type, int $id, int $clientId): void
+    {
+        if (!isset(self::SOURCES[$type])) return;
+        $db = Factory::getContainer()->get('DatabaseDriver');
+        $db->setQuery($db->getQuery(true)->update($db->quoteName(self::SOURCES[$type][0]))->set('client_id=' . max(0, $clientId))->where('id=' . $id))->execute();
     }
 }

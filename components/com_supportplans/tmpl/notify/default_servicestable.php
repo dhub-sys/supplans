@@ -41,8 +41,12 @@ $vatOn = 1 + Notify::vatRate() / 100;
           <?php if ($s->status === 'active'): ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id . '&remind=' . (int) $s->id); ?>#sp-n-remind">Υπενθύμιση…</a><?php endif; ?>
         <?php endif; ?>
         <a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=reports&mode=new&service=' . (int) $s->id); ?>">Αναφορά</a>
-        <?php $end = ['id' => (int) $s->id, 'name' => Notify::serviceFull($s) . ($showClient ? ' · ' . Notify::clientLabel($s, 'client_') : ''), 'cancelled' => $s->status === 'cancelled']; ?>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-end="<?php echo $e(json_encode($end, JSON_UNESCAPED_UNICODE)); ?>" title="Ο πελάτης δεν ανανεώνει: ακύρωση ή διαγραφή της υπηρεσίας"><?php echo $s->status === 'cancelled' ? 'Διαγραφή…' : 'Διακοπή…'; ?></button>
+        <?php $end = ['id' => (int) $s->id, 'name' => Notify::serviceFull($s) . ($showClient ? ' · ' . Notify::clientLabel($s, 'client_') : ''),
+            'expiry' => (string) $s->expiry_date, 'expiryGr' => Notify::dateGr($s->expiry_date), 'next' => Notify::nextExpiry($s), 'duration' => Notify::durationLabel((int) $s->duration_months)];
+          $acts = $s->status === 'paused' ? ['resume' => 'Επανεκκίνηση…', 'cancel' => 'Διακοπή…'] : ($s->status === 'cancelled' ? ['delete' => 'Οριστική διαγραφή…'] : ['comp' => 'Παραχώρηση…', 'pause' => 'Παύση…', 'cancel' => 'Διακοπή…']); ?>
+        <details class="sp-n-act"><summary class="btn btn-sm btn-outline-secondary">Ενέργειες ▾</summary><div>
+          <?php foreach ($acts as $mode => $label): ?><button type="button" class="<?php echo in_array($mode, ['cancel', 'delete'], true) ? 'is-danger' : ''; ?>" data-end="<?php echo $e(json_encode($end + ['mode' => $mode], JSON_UNESCAPED_UNICODE)); ?>"><?php echo $e($label); ?></button><?php endforeach; ?>
+        </div></details>
       </td>
     </tr>
   <?php endforeach; ?>
@@ -50,40 +54,53 @@ $vatOn = 1 + Notify::vatRate() / 100;
   </tbody>
 </table></div>
 <?php if (empty($GLOBALS['spPayDialog'])): $GLOBALS['spPayDialog'] = true; ?>
-<dialog class="sp-n-paydlg sp-n-enddlg" id="sp-n-enddlg" aria-label="Διακοπή υπηρεσίας">
+<dialog class="sp-n-paydlg sp-n-enddlg" id="sp-n-enddlg" aria-label="Ενέργεια υπηρεσίας">
  <form method="post" action="<?php echo $e(\Support\Component\Supportplans\Site\Helper\OfferHelper::url('task=notify.endService', false)); ?>">
-  <div class="sp-n-paydlg-head"><div><strong>Διακοπή υπηρεσίας</strong><span data-end-name></span></div><button type="button" class="sp-n-paydlg-x" aria-label="Κλείσιμο" onclick="this.closest('dialog').close()">×</button></div>
+  <div class="sp-n-paydlg-head"><div><strong data-end-title>Υπηρεσία</strong><span data-end-name></span></div><button type="button" class="sp-n-paydlg-x" aria-label="Κλείσιμο" onclick="this.closest('dialog').close()">×</button></div>
   <div class="sp-n-paydlg-body">
-   <label class="sp-n-endopt sp-n-paydlg-wide" data-end-cancel><input type="radio" name="mode" value="cancel" checked><span><b>Ακύρωση <em style="font-style:normal;font-weight:500;color:#067647">· προτείνεται</em></b><small>Ο πελάτης δεν ανανεώνει. Οι υπενθυμίσεις γι' αυτή την υπηρεσία σταματούν αμέσως, οι υπόλοιπες υπηρεσίες του συνεχίζουν. Το ιστορικό πληρωμών και μηνυμάτων κρατιέται και η υπηρεσία μπορεί να ενεργοποιηθεί ξανά.</small></span></label>
-   <label class="sp-n-endopt sp-n-paydlg-wide"><input type="radio" name="mode" value="delete"><span><b>Οριστική διαγραφή</b><small>Διαγράφονται η υπηρεσία, οι αναφορές και το ιστορικό πληρωμών της. Δεν αναιρείται.</small></span></label>
-   <label class="sp-n-paydlg-wide" data-end-note>Σημείωση (προαιρετικά)<input name="note" placeholder="π.χ. απάντησε στο email της 1ης υπενθύμισης, μεταφέρθηκε αλλού"></label>
+   <p class="sp-n-paydlg-wide sp-n-endinfo" data-end-info></p>
+   <label data-end-field="expiry">Τρέχουσα λήξη<input data-end-expiry disabled></label>
+   <label data-end-field="date"><span data-end-datelabel>Νέα λήξη</span><input type="date" name="new_expiry"></label>
+   <label class="sp-n-paydlg-wide" data-end-field="note">Σημείωση (προαιρετικά)<input name="note" placeholder="π.χ. απάντησε στο email της 1ης υπενθύμισης"></label>
   </div>
   <div class="sp-n-paydlg-foot">
    <button type="button" class="btn btn-outline-secondary" onclick="this.closest('dialog').close()">Άκυρο</button>
-   <button class="btn btn-danger" data-end-submit>Ακύρωση υπηρεσίας</button>
+   <button class="btn btn-primary" data-end-submit>OK</button>
   </div>
-  <input type="hidden" name="id" value=""><input type="hidden" name="back" value="<?php echo $e($back); ?>">
+  <input type="hidden" name="id" value=""><input type="hidden" name="mode" value=""><input type="hidden" name="back" value="<?php echo $e($back); ?>">
   <?php echo \Joomla\CMS\HTML\HTMLHelper::_('form.token'); ?>
  </form>
 </dialog>
 <script>
 (function () {
   var dlg = document.getElementById('sp-n-enddlg'), f = dlg.querySelector('form');
-  var sync = function () { var del = f.mode.value === 'delete'; dlg.querySelector('[data-end-submit]').textContent = del ? 'Οριστική διαγραφή' : 'Ακύρωση υπηρεσίας'; dlg.querySelector('[data-end-note]').hidden = del; };
+  var M = {
+    comp: {t: 'Παραχώρηση', b: 'Παραχώρηση – ανανέωση χωρίς χρέωση', c: 'btn-primary', fields: ['expiry', 'date', 'note'], dl: 'Ανανέωση έως', i: 'Η υπηρεσία ανανεώνεται για τον επόμενο κύκλο χωρίς χρέωση. Δεν μετρά στα σύνολα ούτε ως είσπραξη ούτε ως απώλεια· στον επόμενο κύκλο χρεώνεται κανονικά και οι υπενθυμίσεις συνεχίζουν.'},
+    pause: {t: 'Παύση', b: 'Παύση υπηρεσίας', c: 'btn-warning', fields: ['expiry', 'note'], i: 'Ο πελάτης ζήτησε να σταματήσει μέχρι νεοτέρας. Η υπηρεσία μένει στην καρτέλα του ως ανενεργή (σε παύση), δεν στέλνονται υπενθυμίσεις και δεν μετρά στα σύνολα. Με «Επανεκκίνηση» ορίζετε νέα ημερομηνία λήξης.'},
+    resume: {t: 'Επανεκκίνηση', b: 'Επανεκκίνηση', c: 'btn-primary', fields: ['expiry', 'date', 'note'], dl: 'Νέα ημερομηνία λήξης', req: true, i: 'Η υπηρεσία γίνεται ξανά ενεργή με τη νέα ημερομηνία λήξης· οι υπενθυμίσεις προγραμματίζονται από αυτήν.'},
+    cancel: {t: 'Διακοπή', b: 'Διακοπή υπηρεσίας', c: 'btn-danger', fields: ['note'], i: 'Ο πελάτης δεν ανανεώνει. Η υπηρεσία αφαιρείται από την καρτέλα του πελάτη και οι υπενθυμίσεις της σταματούν αμέσως· οι υπόλοιπες υπηρεσίες συνεχίζουν. Το ιστορικό πληρωμών κρατιέται (στο «Υπηρεσίες που διακόπηκαν»).'},
+    'delete': {t: 'Οριστική διαγραφή', b: 'Οριστική διαγραφή', c: 'btn-danger', fields: [], i: 'Διαγράφονται η υπηρεσία, οι αναφορές και το ιστορικό πληρωμών της. Δεν αναιρείται.'}
+  };
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-end]'); if (!b) return;
-    var d = JSON.parse(b.getAttribute('data-end'));
-    f.id.value = d.id; f.note.value = '';
+    var d = JSON.parse(b.getAttribute('data-end')), m = M[d.mode]; if (!m) return;
+    var det = b.closest('details'); if (det) det.open = false;
+    f.id.value = d.id; f.mode.value = d.mode; f.note.value = '';
+    dlg.querySelector('[data-end-title]').textContent = m.t;
     dlg.querySelector('[data-end-name]').textContent = d.name;
-    dlg.querySelector('[data-end-cancel]').hidden = !!d.cancelled;
-    f.mode.value = d.cancelled ? 'delete' : 'cancel';
-    sync(); dlg.showModal();
+    dlg.querySelector('[data-end-info]').textContent = m.i;
+    dlg.querySelector('[data-end-expiry]').value = d.expiryGr || '—';
+    dlg.querySelectorAll('[data-end-field]').forEach(function (el) { el.hidden = m.fields.indexOf(el.getAttribute('data-end-field')) < 0; });
+    if (m.dl) dlg.querySelector('[data-end-datelabel]').textContent = m.dl;
+    f.new_expiry.value = d.mode === 'comp' ? d.next : ''; f.new_expiry.required = !!m.req;
+    var s = dlg.querySelector('[data-end-submit]'); s.textContent = m.b; s.className = 'btn ' + m.c; s.disabled = false;
+    dlg.showModal();
   });
-  f.addEventListener('change', sync);
   f.addEventListener('submit', function (ev) {
     if (f.mode.value === 'delete' && !confirm('Οριστική διαγραφή της υπηρεσίας και του ιστορικού της;')) { ev.preventDefault(); return; }
     dlg.querySelector('[data-end-submit]').disabled = true;
   });
+  document.addEventListener('click', function (ev) { document.querySelectorAll('details.sp-n-act[open]').forEach(function (d) { if (!d.contains(ev.target)) d.open = false; }); });
 })();
 </script>
 <dialog class="sp-n-paydlg" id="sp-n-paydlg" aria-label="Πληρώθηκε">

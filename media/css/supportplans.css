@@ -663,3 +663,4 @@ html body .sp-saas-root .sp-primary-action.is-secondary:hover,html body .sp-saas
 /* Collapsed sidebar: logout shows only its exit icon (an older rule enlarged every span). */
 html.sp-sb-collapsed body .sp-saas-root .sp-logout>span:last-child{display:none!important}
 html.sp-sb-collapsed body .sp-saas-root .sp-logout>.sp-logout-icon{display:inline-flex!important;font-size:0!important}
+.sp-share-otp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 8px;border:1px dashed #bcd0fb;border-radius:9px;background:#f5f8ff}.sp-share-otp .sp-check{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:500}.sp-share-otp input[type=checkbox]{min-height:0!important;width:auto!important;margin:0}.sp-share-otp input[type=email]{padding:5px 9px!important;border:1px solid #d0d5dd;border-radius:7px;font-size:13px;min-width:220px;height:auto!important;min-height:0!important}

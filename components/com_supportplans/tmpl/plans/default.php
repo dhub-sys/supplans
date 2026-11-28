@@ -77,6 +77,10 @@ if ((int) ($this->selected->user_id ?? 0) > 0) {
     $spDb = \Joomla\CMS\Factory::getContainer()->get('DatabaseDriver');
     $spShareEmail = (string) $spDb->setQuery($spDb->getQuery(true)->select('email')->from('#__users')->where('id=' . (int) $this->selected->user_id))->loadResult();
 }
+$spLinked = \Support\Component\Supportplans\Site\Helper\Documents::clientFor('plan', $this->selected);
+$spOtpEmail = $spLinked && trim((string) $spLinked->email) !== '' ? (string) $spLinked->email : $spShareEmail;
+$spOtpOn = (int) ($this->selected->share_otp ?? 0) === 1 && trim((string) ($this->selected->share_emails ?? '')) !== '';
+$spOtpFields = '<span class="sp-share-otp"><label class="sp-check"><input type="checkbox" name="share_otp" value="1" checked> 🔒 Κωδικός μίας χρήσης μόνο στο</label><input type="email" name="otp_email" value="' . htmlspecialchars($spOtpEmail, ENT_QUOTES, 'UTF-8') . '" placeholder="email πελάτη" aria-label="Email πελάτη για τον κωδικό"></span>';
 $spShareAction = static fn($task) => Route::_('index.php?option=com_supportplans&task=' . $task . '&tmpl=component&spapp=1&Itemid=' . (int) $spItemid);
 ?>
 <div class="sp-card sp-share" id="sp-share">
@@ -89,13 +93,13 @@ $spShareAction = static fn($task) => Route::_('index.php?option=com_supportplans
  </div>
  <div class="sp-share-actions"><button type="button" class="btn btn-sm btn-primary" onclick="spOpenSend()">✉ Αποστολή με email</button></div>
  <div class="sp-share-manage">
-  <form method="post" action="<?php echo $spShareAction('share.create'); ?>" onsubmit="return confirm('Να δημιουργηθεί νέος σύνδεσμος; Ο τρέχων θα σταματήσει να λειτουργεί.');"><input type="hidden" name="plan_id" value="<?php echo (int) $this->selected->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-sm btn-outline-secondary">Νέος σύνδεσμος</button></form>
+  <form method="post" action="<?php echo $spShareAction('share.create'); ?>" onsubmit="return confirm('Να δημιουργηθεί νέος σύνδεσμος; Ο τρέχων θα σταματήσει να λειτουργεί.');"><input type="hidden" name="plan_id" value="<?php echo (int) $this->selected->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><?php echo $spOtpFields; ?><button class="btn btn-sm btn-outline-secondary">Νέος σύνδεσμος</button></form>
   <form method="post" action="<?php echo $spShareAction('share.revoke'); ?>" onsubmit="return confirm('Να απενεργοποιηθεί ο σύνδεσμος; Ο πελάτης δεν θα μπορεί πλέον να δει την αναφορά.');"><input type="hidden" name="plan_id" value="<?php echo (int) $this->selected->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-sm btn-outline-danger">Απενεργοποίηση</button></form>
-  <span class="sp-foot">Μυστικός σύνδεσμος 96 χαρακτήρων, μόνο για ανάγνωση, που δεν εμφανίζεται σε μηχανές αναζήτησης.</span>
+  <span class="sp-foot"><?php echo $spOtpOn ? '🔒 Προστατεύεται: για την προβολή στέλνεται κωδικός μόνο στο ' . htmlspecialchars((string) $this->selected->share_emails, ENT_QUOTES, 'UTF-8') . '.' : '⚠ Χωρίς κωδικό: όποιος έχει τον σύνδεσμο βλέπει την αναφορά. Για προστασία, δημιουργήστε «Νέος σύνδεσμος» με κωδικό.'; ?> Μυστικός σύνδεσμος 96 χαρακτήρων, μόνο για ανάγνωση.</span>
  </div>
  <script>(function(){var b=document.getElementById('sp-share-copy'),i=document.getElementById('sp-share-url');b.addEventListener('click',function(){var done=function(){b.textContent='Αντιγράφηκε ✓';setTimeout(function(){b.textContent='Αντιγραφή';},1800);};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(i.value).then(done,function(){i.select();document.execCommand('copy');done();});}else{i.select();document.execCommand('copy');done();}});})();</script>
  <?php else: ?>
- <form method="post" action="<?php echo $spShareAction('share.create'); ?>" class="sp-share-create"><input type="hidden" name="plan_id" value="<?php echo (int) $this->selected->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-sm btn-primary">Δημιουργία συνδέσμου</button><span class="sp-foot">Δημιουργεί έναν μυστικό σύνδεσμο μόνο για ανάγνωση, που δεν εμφανίζεται σε μηχανές αναζήτησης. Μπορείτε να τον στείλετε με email από εδώ.</span></form>
+ <form method="post" action="<?php echo $spShareAction('share.create'); ?>" class="sp-share-create"><input type="hidden" name="plan_id" value="<?php echo (int) $this->selected->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><?php echo $spOtpFields; ?><button class="btn btn-sm btn-primary">Δημιουργία συνδέσμου</button><span class="sp-foot">Δημιουργεί έναν μυστικό σύνδεσμο μόνο για ανάγνωση, που δεν εμφανίζεται σε μηχανές αναζήτησης. Μπορείτε να τον στείλετε με email από εδώ.</span></form>
  <?php endif; ?>
 </div>
 <?php echo \Support\Component\Supportplans\Site\Helper\DocMail::dialog('plan', $this->selected, $spShareEmail); ?>

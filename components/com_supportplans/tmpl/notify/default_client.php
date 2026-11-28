@@ -16,9 +16,24 @@ $activeCount = $c ? count(array_filter($this->services, static fn($s) => $s->sta
  <?php if ($c): ?><a class="btn btn-outline-primary" href="<?php echo NotifyUi::url('section=services&mode=new&client_id=' . (int) $c->id); ?>">＋ Ανάθεση υπηρεσίας</a><?php endif; ?>
  <?php if ($c && $activeCount === 0): ?><?php echo NotifyUi::button('deleteClient', ['id' => $c->id], 'Διαγραφή πελάτη', 'Οριστική διαγραφή του πελάτη και όλων των δεδομένων του;', 'btn btn-outline-danger'); ?><?php endif; ?>
 </div>
+<?php if ($c): $st = $this->clientStats; $docs = $this->clientDocs; $byType = array_count_values(array_column($docs, 'type'));
+  $clientSites = \Support\Component\Supportplans\Site\Helper\Sites::sites('', '', (int) $c->id); ?>
+<section class="sp-cc-head">
+ <div class="sp-cc-id"><span class="sp-cc-avatar"><?php echo $e(mb_strtoupper(mb_substr(trim((string) ($c->company ?: $c->name ?: $c->email)), 0, 1))); ?></span>
+  <div><h1><?php echo $e(Notify::clientLabel($c)); ?></h1><p><?php echo $e($c->email); ?><?php if ($c->status !== 'active'): ?> · <span class="sp-offer-status is-rejected">Ανενεργός</span><?php endif; ?><?php if ($st['first'] !== ''): ?> · πελάτης από <?php echo $e(Notify::dateGr($st['first'])); ?><?php endif; ?></p></div></div>
+ <div class="sp-cc-kpis">
+  <a href="#sp-c-services"><span>Ενεργές υπηρεσίες</span><strong><?php echo (int) $st['active']; ?></strong><small><?php echo $e(Notify::money($st['yearly'])); ?> / έτος + ΦΠΑ<?php echo $st['paused'] ? ' · ' . (int) $st['paused'] . ' σε παύση' : ''; ?></small></a>
+  <a href="#sp-n-payments"><span>Συνολικές πληρωμές</span><strong><?php echo $e(Notify::money($st['paid'] + $st['invoices_paid'])); ?></strong><small>με ΦΠΑ<?php echo $st['invoices_open'] > 0 ? ' · ανοιχτά ' . $e(Notify::money($st['invoices_open'])) : ''; ?></small></a>
+  <a href="#sp-n-payments"><span>Ανανεώσεις</span><strong><?php echo (int) $st['renewals']; ?></strong><small><?php echo $st['complimentary'] ? (int) $st['complimentary'] . ' παραχωρήσεις' : 'πληρωμένες'; ?></small></a>
+  <a href="#sp-c-docs"><span>Πακέτα / Προσφορές</span><strong><?php echo (int) ($byType['plan'] ?? 0); ?> / <?php echo (int) ($byType['offer'] ?? 0); ?></strong><small><?php echo (int) ($byType['structure'] ?? 0); ?> προτάσεις δομής</small></a>
+  <a href="#sp-c-sites"><span>Sites</span><strong><?php echo count($clientSites); ?></strong><small>συντήρηση</small></a>
+ </div>
+ <nav class="sp-cc-nav"><a href="#sp-c-services">Υπηρεσίες</a><a href="#sp-c-docs">Έγγραφα</a><a href="#sp-n-payments">Πληρωμές</a><a href="#sp-c-sites">Sites</a><a href="#sp-n-remind">Υπενθυμίσεις</a><a href="#sp-c-messages">Μηνύματα</a><a href="#sp-c-details">Στοιχεία</a></nav>
+</section>
+<?php endif; ?>
 <form action="<?php echo $e(OfferHelper::url('task=notify.saveClient', false)); ?>" method="post" id="adminForm">
- <div class="sp-card">
-  <h2><?php echo $c ? $e(Notify::clientLabel($c)) : 'Νέος πελάτης'; ?></h2>
+ <div class="sp-card" id="sp-c-details">
+  <h2><?php echo $c ? 'Στοιχεία πελάτη' : 'Νέος πελάτης'; ?></h2>
   <div class="sp-grid">
    <label>Ονοματεπώνυμο<input name="name" value="<?php echo $e($v('name')); ?>"></label>
    <label>Εταιρεία<input name="company" value="<?php echo $e($v('company')); ?>"></label>
@@ -55,12 +70,48 @@ $activeCount = $c ? count(array_filter($this->services, static fn($s) => $s->sta
   <?php endif; ?></p>
   <p class="sp-n-help">Οι υπενθυμίσεις ανανέωσης και οι αναφορές maintenance αφορούν υπηρεσίες του πελάτη και στέλνονται πάντα· η διαγραφή ισχύει μόνο για τις «Αποστολές».</p>
 </div>
-<div class="sp-card">
+<div class="sp-card" id="sp-c-services">
   <div class="sp-title-row"><h2>Υπηρεσίες</h2><a class="btn btn-sm btn-outline-primary" href="<?php echo NotifyUi::url('section=services&mode=new&client_id=' . (int) $c->id); ?>">＋ Ανάθεση υπηρεσίας</a></div>
   <?php echo $this->loadTemplate('servicestable'); ?>
+  <p class="sp-n-help">Οι υπηρεσίες σε <b>παύση</b> δεν λαμβάνουν υπενθυμίσεις και δεν μετρούν στα σύνολα. Με «Ενέργειες → Επανεκκίνηση» ορίζετε τη νέα ημερομηνία λήξης.</p>
+  <?php if ($this->endedServices): ?>
+  <details class="sp-cc-ended"><summary>Υπηρεσίες που διακόπηκαν (<?php echo count($this->endedServices); ?>)</summary>
+   <div class="table-responsive"><table class="table sp-offer-table"><thead><tr><th>Υπηρεσία</th><th>Τελευταία λήξη</th><th>Σημειώσεις</th><th></th></tr></thead><tbody>
+   <?php foreach ($this->endedServices as $x): ?><tr><td><a href="<?php echo NotifyUi::url('section=services&id=' . (int) $x->id); ?>"><?php echo $e(Notify::serviceFull($x)); ?></a></td><td><?php echo $e(Notify::dateGr($x->expiry_date)); ?></td><td><small class="text-muted"><?php echo nl2br($e((string) $x->notes)); ?></small></td>
+    <td class="sp-num"><?php echo NotifyUi::button('endService', ['id' => $x->id, 'mode' => 'delete', 'back' => 'section=clients&id=' . (int) $c->id], 'Οριστική διαγραφή', 'Οριστική διαγραφή της υπηρεσίας και του ιστορικού πληρωμών της;', 'btn btn-sm btn-outline-danger'); ?></td></tr><?php endforeach; ?>
+   </tbody></table></div>
+  </details>
+  <?php endif; ?>
 </div>
-<?php $clientSites = \Support\Component\Supportplans\Site\Helper\Sites::sites('', '', (int) $c->id); ?>
-<div class="sp-card">
+<div class="sp-card" id="sp-c-docs">
+  <div class="sp-title-row"><h2>Έγγραφα</h2><div class="sp-n-actions">
+   <a class="btn btn-sm btn-outline-primary" href="<?php echo $e(OfferHelper::url('view=offers&mode=new', true)); ?>">＋ Προσφορά</a>
+   <a class="btn btn-sm btn-outline-secondary" href="<?php echo $e(OfferHelper::url('view=documents', true)); ?>">Όλα τα έγγραφα</a></div></div>
+  <?php if (!$this->clientDocs): ?><p class="text-muted">Δεν βρέθηκαν πακέτα, προσφορές ή προτάσεις δομής για αυτόν τον πελάτη.</p><?php else: ?>
+  <div class="table-responsive"><table class="table sp-offer-table">
+   <thead><tr><th>Α/Α</th><th>Είδος</th><th>Ημερομηνία</th><th>Project / Περιγραφή</th><th>Κατάσταση</th><th></th></tr></thead>
+   <tbody><?php foreach ($this->clientDocs as $d): ?><tr>
+    <td><strong><?php echo $e($d['number']); ?></strong></td>
+    <td><span class="sp-doc-type is-<?php echo $e($d['type']); ?>"><?php echo $e(\Support\Component\Supportplans\Site\Helper\Documents::TYPES[$d['type']]); ?></span></td>
+    <td><?php echo $e(Notify::dateGr(substr((string) $d['date'], 0, 10))); ?></td>
+    <td><?php echo $e($d['title'] ?: '—'); ?><?php if ($d['auto']): ?><br><small class="text-muted" title="Βρέθηκε από το όνομα πελάτη του εγγράφου">αυτόματα από το όνομα «<?php echo $e($d['customer']); ?>»</small><?php endif; ?></td>
+    <td><?php echo $e($d['statusLabel']); ?></td>
+    <td class="sp-num sp-row-actions"><a class="sp-doc-btn" href="<?php echo $e(OfferHelper::url($d['open'], true)); ?>">Άνοιγμα</a><a class="sp-doc-btn" href="<?php echo $e(OfferHelper::url($d['pdf'], true)); ?>" target="_blank" rel="noopener">Pdf</a>
+     <?php if ($d['auto']): ?><?php echo NotifyUi::button('linkDoc', ['type' => $d['type'], 'doc' => $d['id'], 'client_id' => $c->id], 'Σύνδεση', '', 'sp-doc-btn'); ?><?php else: ?><?php echo NotifyUi::button('linkDoc', ['type' => $d['type'], 'doc' => $d['id'], 'client_id' => 0, 'back_client' => $c->id], 'Αποσύνδεση', 'Αποσύνδεση του εγγράφου από τον πελάτη;', 'sp-doc-btn'); ?><?php endif; ?></td>
+   </tr><?php endforeach; ?></tbody>
+  </table></div>
+  <?php endif; ?>
+  <?php $mine = array_map(static fn($x) => $x['type'] . ':' . $x['id'], $this->clientDocs);
+  $others = array_values(array_filter(\Support\Component\Supportplans\Site\Helper\Documents::all(), static fn($d) => !(int) $d['client_id'] && !in_array($d['type'] . ':' . $d['id'], $mine, true))); ?>
+  <?php if ($others): ?>
+  <form method="post" action="<?php echo $e(OfferHelper::url('task=notify.linkDoc', false)); ?>" class="sp-n-filters sp-cc-link">
+   <span class="sp-n-help">Σύνδεση εγγράφου με άλλο όνομα πελάτη:</span>
+   <select name="doc_key" required><option value="">— Επιλέξτε έγγραφο —</option><?php foreach ($others as $d): ?><option value="<?php echo $e($d['type'] . ':' . $d['id']); ?>"><?php echo $e(\Support\Component\Supportplans\Site\Helper\Documents::TYPES[$d['type']] . ' ' . $d['number'] . ' · ' . $d['customer'] . ($d['title'] !== '' ? ' · ' . $d['title'] : '')); ?></option><?php endforeach; ?></select>
+   <input type="hidden" name="client_id" value="<?php echo (int) $c->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-sm btn-outline-primary">Σύνδεση</button>
+  </form>
+  <?php endif; ?>
+</div>
+<div class="sp-card" id="sp-c-sites">
   <div class="sp-title-row"><h2>Sites</h2><a class="btn btn-sm btn-outline-primary" href="<?php echo NotifyUi::url('section=sites&mode=new&client_id=' . (int) $c->id); ?>">＋ Νέο site</a></div>
   <?php if (!$clientSites): ?><p class="text-muted">Δεν έχει καταχωριστεί site για αυτόν τον πελάτη (Συντήρηση sites).</p><?php else: ?>
   <div class="table-responsive"><table class="table sp-offer-table"><thead><tr><th>Site</th><th>CMS</th><th class="sp-center">Extensions</th><th>Τελευταία ενημέρωση</th></tr></thead><tbody>
@@ -113,20 +164,27 @@ $activeCount = $c ? count(array_filter($this->services, static fn($s) => $s->sta
   <?php endif; ?>
   <?php endif; ?>
 </div>
-<?php $payments = Notify::clientRenewals((int) $c->id); ?>
-<?php if ($payments): ?>
+<?php $payments = Notify::clientRenewals((int) $c->id, 500); $invoices = Notify::clientInvoices($c); ?>
+<?php if ($payments || $invoices): ?>
 <div class="sp-card" id="sp-n-payments">
-  <h2>Πρόσφατες πληρωμές</h2>
+  <h2>Πληρωμές &amp; ανανεώσεις</h2>
   <p class="sp-n-help">Αν καταχωρήσατε πληρωμή κατά λάθος, πατήστε «Αναίρεση»: η υπηρεσία επιστρέφει στην προηγούμενη λήξη και οι υπενθυμίσεις συνεχίζουν. Αναιρείται η τελευταία πληρωμή κάθε υπηρεσίας, εφόσον η λήξη δεν άλλαξε από τότε.</p>
   <div class="table-responsive"><table class="table sp-offer-table">
    <thead><tr><th>Πληρωμή</th><th>Υπηρεσία</th><th>Λήξη πριν</th><th>Νέα λήξη</th><th class="sp-num">Ποσό</th><th></th></tr></thead>
    <tbody><?php foreach ($payments as $r): ?><tr><td><?php echo $e(Notify::dateGr($r->paid_on)); ?></td><td><?php echo $e(Notify::serviceFull($r)); ?><?php if ($r->note !== ''): ?><br><small class="text-muted"><?php echo $e($r->note); ?></small><?php endif; ?></td>
-    <td><?php echo $e(Notify::dateGr($r->old_expiry)); ?></td><td><?php echo $e(Notify::dateGr($r->new_expiry)); ?></td><td class="sp-num"><?php echo $e(Notify::money($r->amount) ?: '—'); ?></td>
+    <td><?php echo $e(Notify::dateGr($r->old_expiry)); ?></td><td><?php echo $e(Notify::dateGr($r->new_expiry)); ?></td><td class="sp-num"><?php if (!empty($r->complimentary)): ?><span class="sp-offer-status is-draft" title="Ανανεώθηκε χωρίς χρέωση· δεν μετρά στα σύνολα">Παραχώρηση</span><?php else: ?><?php echo $e(Notify::money($r->amount) ?: '—'); ?><?php endif; ?></td>
     <td class="sp-num sp-row-actions"><?php if (Notify::canUndo($r, $r->current_expiry)): ?><?php echo NotifyUi::button('undoRenewal', ['id' => $r->id, 'back' => 'section=clients&id=' . (int) $c->id], 'Αναίρεση', 'Αναίρεση της πληρωμής για ' . Notify::serviceFull($r) . '; Η λήξη θα επανέλθει στις ' . Notify::dateGr($r->old_expiry) . '.', 'btn btn-sm btn-outline-danger'); ?><?php endif; ?></td></tr><?php endforeach; ?></tbody>
   </table></div>
+  <?php if ($invoices): ?>
+  <h3 class="sp-cc-sub">Παραστατικά (υπενθυμίσεις πληρωμών)</h3>
+  <div class="table-responsive"><table class="table sp-offer-table"><thead><tr><th>Παραστατικό</th><th>Ημερομηνία</th><th class="sp-num">Ποσό</th><th>Κατάσταση</th></tr></thead><tbody>
+  <?php foreach ($invoices as $i): ?><tr><td><a href="<?php echo NotifyUi::url('section=invoices&id=' . (int) $i->id); ?>"><?php echo $e($i->invoice_number); ?></a></td><td><?php echo $e(Notify::dateGr($i->invoice_date)); ?></td><td class="sp-num"><?php echo $e(Notify::money($i->amount)); ?></td>
+   <td><?php echo $i->status === 'paid' ? '<span class="sp-offer-status is-accepted">Εξοφλήθηκε ' . $e(Notify::dateGr($i->paid_on)) . '</span>' : '<span class="sp-offer-status is-rejected">Ανεξόφλητο</span>'; ?></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <?php endif; ?>
 </div>
 <?php endif; ?>
-<div class="sp-card">
+<div class="sp-card" id="sp-c-messages">
   <h2>Τελευταία μηνύματα</h2>
   <?php echo $this->loadTemplate('logtable'); ?>
 </div>

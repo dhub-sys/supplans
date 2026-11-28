@@ -35,7 +35,7 @@ final class Notify
     public const MAX_ATTEMPTS = 3;
     public const DEFAULT_REMINDER_DAYS = '30,14,7,1,0,-3';
 
-    public const SERVICE_STATUSES = ['active' => 'Ενεργή', 'suspended' => 'Σε αναστολή', 'cancelled' => 'Ακυρωμένη'];
+    public const SERVICE_STATUSES = ['active' => 'Ενεργή', 'paused' => 'Σε παύση', 'suspended' => 'Σε αναστολή', 'cancelled' => 'Διακόπηκε'];
     public const CLIENT_STATUSES = ['active' => 'Ενεργός', 'inactive' => 'Ανενεργός'];
     public const KINDS = ['renewal' => 'Υπενθύμιση ανανέωσης', 'invoice' => 'Υπενθύμιση πληρωμής', 'report' => 'Αναφορά maintenance', 'campaign' => 'Ενημέρωση', 'greeting' => 'Ευχές ονομαστικής εορτής', 'siteupdate' => 'Ενημερώσεις site', 'test' => 'Δοκιμαστικό'];
     public const MESSAGE_STATUSES = ['queued' => 'Σε αναμονή', 'sending' => 'Αποστέλλεται', 'sent' => 'Εστάλη', 'failed' => 'Απέτυχε', 'cancelled' => 'Ακυρώθηκε'];
@@ -49,6 +49,8 @@ final class Notify
             'notify_from_email'      => '',
             'notify_reply_to'        => '',
             'notify_bcc'             => '',
+            // Central archive (v1.36.0): a hidden copy of every message to the clients (not the codes).
+            'notify_archive_email'   => '',
             // Salutation of the emails when the client has none of their own ("Αγαπητέ κύριε …").
             'notify_greeting'        => 'Αγαπητέ/ή πελάτη',
             // Added to the renewal reminders after the first one of the same expiry.
@@ -525,7 +527,7 @@ final class Notify
                 ->leftJoin($db->quoteName(self::T_SERVICES, 's') . ' ON s.id = r.service_id')
                 ->leftJoin($db->quoteName(self::T_CATALOG, 'k') . ' ON k.id = s.catalog_id')
                 ->leftJoin($db->quoteName(self::T_CLIENTS, 'c') . ' ON c.id = r.client_id')
-                ->where('r.paid_on >= ' . $db->quote($paid[0]))->where('r.paid_on <= ' . $db->quote($paid[1]))->order('r.paid_on ASC, r.id ASC');
+                ->where('r.paid_on >= ' . $db->quote($paid[0]))->where('r.paid_on <= ' . $db->quote($paid[1]))->where('r.complimentary = 0')->order('r.paid_on ASC, r.id ASC');
             foreach ($db->setQuery($q)->loadObjectList() as $r) {
                 $r->gross = $r->amount !== null ? (float) $r->amount : round((float) $r->price * $vat, 2);
                 $out['paid'][] = $r;
@@ -572,7 +574,9 @@ final class Notify
                 ->from($db->quoteName(self::T_RENEWALS, 'r'))
                 ->leftJoin($db->quoteName(self::T_SERVICES, 's') . ' ON s.id = r.service_id')
                 ->leftJoin($db->quoteName(self::T_CATALOG, 'k') . ' ON k.id = s.catalog_id')
-                ->where('r.paid_on >= ' . $db->quote($paid[0]))->where('r.paid_on <= ' . $db->quote($paid[1]));
+                ->where('r.paid_on >= ' . $db->quote($paid[0]))->where('r.paid_on <= ' . $db->quote($paid[1]))
+                // A complimentary renewal (Παραχώρηση) is neither income nor loss.
+                ->where('r.complimentary = 0');
             foreach ($db->setQuery($q)->loadObjectList() as $r) {
                 $out['paid']['count']++;
                 $out['paid']['gross'] += $r->amount !== null ? (float) $r->amount : round((float) $r->price * $vat, 2);
@@ -609,7 +613,7 @@ final class Notify
      * current expiry, also when it was paid late), reactivates the service and cancels every
      * queued reminder for it. No further reminders go out until the new expiry approaches.
      */
-    public static function renew(int $id, ?string $newExpiry = null, ?string $paidOn = null, ?float $amount = null, string $note = ''): ?string
+    public static function renew(int $id, ?string $newExpiry = null, ?string $paidOn = null, ?float $amount = null, string $note = '', bool $complimentary = false): ?string
     {
         $s = self::service($id);
         if (!$s) {
@@ -621,7 +625,8 @@ final class Notify
             ->set(['expiry_date=' . $db->quote($new), "status='active'", 'modified=' . $db->quote(self::now())])->where('id=' . $id))->execute();
         $row = (object) [
             'service_id' => $id, 'client_id' => (int) $s->client_id, 'old_expiry' => $s->expiry_date ?: null, 'old_status' => (string) $s->status, 'new_expiry' => $new,
-            'paid_on' => $paidOn ?: self::today(), 'amount' => $amount, 'note' => mb_substr($note, 0, 1000), 'created' => self::now(),
+            'paid_on' => $paidOn ?: self::today(), 'amount' => $complimentary ? 0.0 : $amount, 'note' => mb_substr($note, 0, 1000), 'created' => self::now(),
+            'complimentary' => $complimentary ? 1 : 0,
             'created_by' => (int) Factory::getApplication()->getSession()->get('supportplans.auth.user_id', 0),
         ];
         try {
@@ -673,13 +678,62 @@ final class Notify
     {
         $db = self::db();
         try {
-            $q = $db->getQuery(true)->select('r.*, s.label, k.name AS service_name, s.expiry_date AS current_expiry')
+            $q = $db->getQuery(true)->select('r.*, s.label, k.name AS service_name, s.expiry_date AS current_expiry, COALESCE(s.price, k.price) AS price')
                 ->select('(SELECT MAX(r2.id) FROM ' . $db->quoteName(self::T_RENEWALS) . ' r2 WHERE r2.service_id=r.service_id) AS latest_id')
                 ->from($db->quoteName(self::T_RENEWALS, 'r'))
                 ->join('INNER', $db->quoteName(self::T_SERVICES, 's') . ' ON s.id=r.service_id')
                 ->join('LEFT', $db->quoteName(self::T_CATALOG, 'k') . ' ON k.id=s.catalog_id')
                 ->where('r.client_id=' . $clientId)->order('r.id DESC');
             return $db->setQuery($q, 0, $limit)->loadObjectList();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Totals of the client card: active / paused services, yearly value of the active ones (net),
+     * payments (with VAT; a complimentary renewal is not a payment), renewals, paid invoices.
+     */
+    public static function clientStats(object $client, array $services): array
+    {
+        $vat = 1 + self::vatRate() / 100;
+        $st = ['active' => 0, 'paused' => 0, 'ended' => 0, 'yearly' => 0.0, 'paid' => 0.0, 'renewals' => 0, 'complimentary' => 0, 'invoices' => 0, 'invoices_paid' => 0.0, 'invoices_open' => 0.0, 'first' => ''];
+        foreach ($services as $s) {
+            if ($s->status === 'active' || $s->status === 'suspended') {
+                $st['active']++;
+                $months = max(1, (int) $s->duration_months);
+                $st['yearly'] += (float) $s->price * 12 / $months;
+            } elseif ($s->status === 'paused') {
+                $st['paused']++;
+            } else {
+                $st['ended']++;
+            }
+        }
+        foreach (self::clientRenewals((int) $client->id, 5000) as $r) {
+            if (!empty($r->complimentary)) {
+                $st['complimentary']++;
+                continue;
+            }
+            $st['renewals']++;
+            $st['paid'] += $r->amount !== null ? (float) $r->amount : round((float) $r->price * $vat, 2);
+            if ($st['first'] === '' || (string) $r->paid_on < $st['first']) $st['first'] = (string) $r->paid_on;
+        }
+        foreach (self::clientInvoices($client) as $i) {
+            $st['invoices']++;
+            if ($i->status === 'paid') $st['invoices_paid'] += (float) $i->amount;
+            else $st['invoices_open'] += (float) $i->amount;
+        }
+        return $st;
+    }
+
+    /** Invoices of the payment reminders of a client (by client or e-mail). */
+    public static function clientInvoices(object $client): array
+    {
+        $db = self::db();
+        try {
+            return $db->setQuery($db->getQuery(true)->select('*')->from($db->quoteName(self::T_INVOICES))
+                ->where('(client_id=' . (int) $client->id . ' OR LOWER(email)=' . $db->quote(strtolower((string) $client->email)) . ')')
+                ->order('invoice_date DESC, id DESC'))->loadObjectList();
         } catch (\Throwable $e) {
             return [];
         }
@@ -1856,7 +1910,8 @@ final class Notify
 
         $error = '';
         try {
-            $mailer = self::senderMailer(self::senderTypeOf($m));
+            // Tests go to the administrator only; everything sent to clients is copied to the archive.
+            $mailer = self::senderMailer(self::senderTypeOf($m), $m->kind !== 'test');
             $bcc = trim((string) self::setting('notify_bcc'));
             if ($m->kind === 'renewal' && $bcc !== '' && filter_var($bcc, FILTER_VALIDATE_EMAIL)) {
                 $mailer->addBcc($bcc);
@@ -1908,9 +1963,12 @@ final class Notify
      * Mailer with the sender, name and reply-to of the email settings. With a document type
      * (offer / structure / plan), that type's own sender is used where set (Αποστολείς εγγράφων).
      */
-    public static function senderMailer(string $docType = '')
+    public static function senderMailer(string $docType = '', bool $archive = true)
     {
         $mailer = self::mailer();
+        if ($archive) {
+            self::archiveCopy($mailer);
+        }
         $pick = static function (string $key) use ($docType): string {
             $own = $docType !== '' ? trim((string) self::setting('doc_' . $docType . '_' . $key)) : '';
             return $own !== '' ? $own : trim((string) self::setting('notify_' . $key));
@@ -1927,6 +1985,18 @@ final class Notify
             $mailer->addReplyTo($replyTo);
         }
         return $mailer;
+    }
+
+    /** Central archive: hidden copy of the message (Ρυθμίσεις email → Κεντρικό αρχείο). */
+    public static function archiveCopy($mailer): void
+    {
+        $a = trim((string) self::setting('notify_archive_email'));
+        if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL)) {
+            try {
+                $mailer->addBcc($a);
+            } catch (\Throwable $e) {
+            }
+        }
     }
 
     private static function mailer()

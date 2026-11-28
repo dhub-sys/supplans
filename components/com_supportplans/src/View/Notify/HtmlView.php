@@ -44,6 +44,10 @@ class HtmlView extends BaseHtmlView
     public array $items = [];
     public array $history = [];
     public array $sitePreview = [];
+    /** Client card. */
+    public array $endedServices = [];
+    public array $clientStats = [];
+    public array $clientDocs = [];
     public string $section = 'overview';
     public string $mode = 'list';
     public ?object $selected = null;
@@ -128,7 +132,12 @@ class HtmlView extends BaseHtmlView
                 } elseif ($id) {
                     $this->selected = Notify::client($id);
                     if ($this->selected) {
-                        $this->services = Notify::services(['client_id' => $id]);
+                        $all = Notify::services(['client_id' => $id]);
+                        // "Διακοπή": the service leaves the card (kept in the history below it).
+                        $this->services = array_values(array_filter($all, static fn($s) => $s->status !== 'cancelled'));
+                        $this->endedServices = array_values(array_filter($all, static fn($s) => $s->status === 'cancelled'));
+                        $this->clientStats = Notify::clientStats($this->selected, $all);
+                        $this->clientDocs = \Support\Component\Supportplans\Site\Helper\Documents::forClient($this->selected);
                         $this->schedule = Notify::schedule($id);
                         $this->groups = Notify::groups(Notify::candidates($id));
                         // Manual reminder: chosen services (posted from the preview button), else the
