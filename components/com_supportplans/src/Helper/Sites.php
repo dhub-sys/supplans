@@ -870,7 +870,8 @@ final class Sites
 
     private static function dayOf(string $key, int $default, \DateTimeImmutable $now): int
     {
-        $day = max(1, min(28, (int) (Notify::setting($key) ?: $default)));
+        // 31 = the last day of the month (28/29, 30 or 31).
+        $day = max(1, min(31, (int) (Notify::setting($key) ?: $default)));
         return min($day, (int) $now->format('t'));
     }
 
@@ -904,13 +905,17 @@ final class Sites
     /** "την 1η κάθε μήνα", "την 1η και 15η κάθε μήνα", "κάθε Δευτέρα", "την 1η κάθε τριμήνου", '' = only by hand. */
     public static function scheduleLabel(): string
     {
-        $d1 = max(1, min(28, (int) (Notify::setting('notify_sitedigest_day') ?: 1)));
+        $day = static fn(string $k, int $def) => max(1, min(31, (int) (Notify::setting($k) ?: $def)));
+        $name = static fn(int $d) => $d >= 31 ? 'την τελευταία ημέρα' : 'την ' . $d . 'η';
+        $d1 = $day('notify_sitedigest_day', 1);
         switch (self::frequency()) {
             case 'weekly': return 'κάθε ' . self::WEEKDAYS_ACC[max(1, min(7, (int) (Notify::setting('notify_sitedigest_weekday') ?: 1)))];
-            case 'twice': return 'την ' . $d1 . 'η και ' . max(1, min(28, (int) (Notify::setting('notify_sitedigest_day2') ?: 15))) . 'η κάθε μήνα';
-            case 'quarterly': return 'την ' . $d1 . 'η Ιανουαρίου, Απριλίου, Ιουλίου και Οκτωβρίου';
+            case 'twice':
+                $d2 = $day('notify_sitedigest_day2', 15);
+                return $name($d1) . ' και ' . ($d2 >= 31 ? 'την τελευταία' : 'την ' . $d2 . 'η') . ' κάθε μήνα';
+            case 'quarterly': return $name($d1) . ($d1 >= 31 ? ' του Ιανουαρίου, Απριλίου, Ιουλίου και Οκτωβρίου' : ' Ιανουαρίου, Απριλίου, Ιουλίου και Οκτωβρίου');
             case 'off': return '';
-            default: return 'την ' . $d1 . 'η κάθε μήνα';
+            default: return $name($d1) . ' κάθε μήνα';
         }
     }
 

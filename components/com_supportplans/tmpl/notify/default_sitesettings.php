@@ -23,7 +23,7 @@ $v = static fn($k) => (string) Notify::setting($k);
   </div>
   <p class="sp-n-help">Κενό = ο γενικός αποστολέας των Ρυθμίσεων email. Τώρα φεύγουν από: <b><?php echo $e($fromName . ' <' . $fromEmail . '>'); ?></b>.</p>
  </div>
- <?php $freq = \Support\Component\Supportplans\Site\Helper\Sites::frequency(); $opts = static function (string $key, int $sel) use ($e) { $h = ''; for ($d = 1; $d <= 28; $d++) $h .= '<option value="' . $d . '"' . ($d === $sel ? ' selected' : '') . '>' . $d . 'η του μήνα</option>'; return $h; }; ?>
+ <?php $freq = \Support\Component\Supportplans\Site\Helper\Sites::frequency(); $opts = static function (string $key, int $sel) use ($e) { $h = ''; for ($d = 1; $d <= 28; $d++) $h .= '<option value="' . $d . '"' . ($d === $sel ? ' selected' : '') . '>' . $d . 'η του μήνα</option>'; $h .= '<option value="31"' . ($sel >= 29 ? ' selected' : '') . '>Τελευταία ημέρα του μήνα</option>'; return $h; }; ?>
  <div class="sp-card" id="sp-digest-freq">
   <h2>Σύνοψη πελατών · συχνότητα</h2>
   <div class="sp-grid">

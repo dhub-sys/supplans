@@ -996,3 +996,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.38.5
 - Μήνυμα ενημερώσεων: πρώτα «Πλατφόρμα - CMS» (Joomla/WordPress) και μετά «Plugins & επεκτάσεις»· μεταβλητή {updates_scope}.
+
+## v1.38.6
+- Σύνοψη: επιλογή «Τελευταία ημέρα του μήνα» (τιμή 31 = τελευταία).

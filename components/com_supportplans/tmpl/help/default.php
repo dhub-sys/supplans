@@ -317,6 +317,9 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.38.6</div><div><ul>
+   <li>Σύνοψη πελατών: νέα επιλογή ημέρας <b>«Τελευταία ημέρα του μήνα»</b> (28/29, 30 ή 31, ανάλογα με τον μήνα), και στη 2η αποστολή του «2 φορές τον μήνα».</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.38.5</div><div><ul>
    <li>Μήνυμα ενημερώσεων: πρώτα η πλατφόρμα και μετά τα plugins. Όταν υπάρχει ενημέρωση του Joomla ή του WordPress, ο πίνακας έχει τις επικεφαλίδες «Πλατφόρμα - CMS: Joomla» (ή WordPress) και «Plugins &amp; επεκτάσεις», με σειρά ημερομηνίας μέσα σε κάθε μέρος. Νέα μεταβλητή <code>{updates_scope}</code> («του Joomla και των plugins» / «των plugins»).</li>
   </ul></div></div>

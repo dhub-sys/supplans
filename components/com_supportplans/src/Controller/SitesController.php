@@ -472,8 +472,8 @@ class SitesController extends BaseController
             'doc_maintenance_reply_to' => $this->email('doc_maintenance_reply_to'),
             'notify_siteupdate_subject' => $this->str('notify_siteupdate_subject', 255),
             'notify_sitedigest_freq' => isset(Sites::FREQUENCIES[$this->input->post->getCmd('notify_sitedigest_freq', '')]) ? $this->input->post->getCmd('notify_sitedigest_freq') : 'monthly',
-            'notify_sitedigest_day' => max(1, min(28, $this->input->post->getInt('notify_sitedigest_day', 1))),
-            'notify_sitedigest_day2' => max(1, min(28, $this->input->post->getInt('notify_sitedigest_day2', 15))),
+            'notify_sitedigest_day' => max(1, min(31, $this->input->post->getInt('notify_sitedigest_day', 1))),
+            'notify_sitedigest_day2' => max(1, min(31, $this->input->post->getInt('notify_sitedigest_day2', 15))),
             'notify_sitedigest_weekday' => max(1, min(7, $this->input->post->getInt('notify_sitedigest_weekday', 1))),
             'notify_siteupdate_body' => $text((string) $this->input->post->get('notify_siteupdate_body', '', 'raw')),
         ];
