@@ -116,6 +116,9 @@ final class Notify
 
     /* ================================================================ language (v1.39.0) */
 
+    /** Messages queued now were started by hand (from the Dashboard), not by the scheduled task. */
+    public static bool $manual = false;
+
     /** Language of the message being built: 'el' or 'en' (clients with "Επικοινωνία στα αγγλικά"). */
     private static string $lang = 'el';
 
@@ -1924,6 +1927,7 @@ final class Notify
         $cols['ref'] = empty($m['ref']) ? 'NULL' : $db->quote($m['ref']);
         $cols['service_id'] = empty($m['service_id']) ? 'NULL' : (int) $m['service_id'];
         $cols['campaign_id'] = empty($m['campaign_id']) ? 'NULL' : (int) $m['campaign_id'];
+        if (self::$manual) $cols['manual'] = 1;
         $cols['service_ids'] = $db->quote((string) ($m['service_ids'] ?? ''));
         $sql = 'INSERT IGNORE INTO ' . $db->quoteName(self::T_MESSAGES) . ' (' . implode(',', array_map([$db, 'quoteName'], array_keys($cols))) . ') VALUES (' . implode(',', $cols) . ')';
         $db->setQuery($sql)->execute();
@@ -2347,13 +2351,18 @@ final class Notify
         } catch (\Throwable $e) {
         }
         try {
-            $rows = $db->setQuery($db->getQuery(true)->select('created, sent')->from($db->quoteName(self::T_MESSAGES))
+            $rows = $db->setQuery($db->getQuery(true)->select('created, sent, manual')->from($db->quoteName(self::T_MESSAGES))
                 ->where($db->quoteName('kind') . " IN ('renewal','invoice','greeting','siteupdate')")->where('created >= ' . $db->quote(gmdate('Y-m-d H:i:s', time() - 8 * 86400)))->order('created ASC'))->loadObjectList();
             $tz = self::tz();
             $loc = static fn($utc) => $utc ? (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone($tz) : null;
             foreach ($rows as $r) {
                 $c = $loc($r->created);
                 $d = $c->format('Y-m-d');
+                if ((int) $r->manual) {
+                    // Sent by hand: counted apart, not in the times of the automatic run.
+                    $out['days'][$d]['manual'] = ($out['days'][$d]['manual'] ?? 0) + 1;
+                    continue;
+                }
                 $x = &$out['days'][$d];
                 $x['n'] = ($x['n'] ?? 0) + 1;
                 $x['queued'] = $x['queued'] ?? $c->format('H:i');

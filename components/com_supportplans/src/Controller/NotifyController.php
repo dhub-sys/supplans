@@ -23,6 +23,8 @@ class NotifyController extends BaseController
         if (strtoupper($this->input->getMethod()) !== 'POST' || !Session::checkToken('post')) {
             throw new \RuntimeException('Invalid Token', 403);
         }
+        // Messages queued from the Dashboard are manual (the scheduled task is not a controller).
+        Notify::$manual = true;
     }
 
     private function db()

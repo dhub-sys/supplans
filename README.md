@@ -1021,3 +1021,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.39.4
 - Ζώνη ώρας αποστολών στις ρυθμίσεις και έλεγχος ώρας αποστολής (εργασία, Lazy Scheduler, ώρες ουράς/αποστολής ανά ημέρα).
+
+## v1.39.5
+- Μηνύματα: σημείωση χειροκίνητων αποστολών (notify_messages.manual)· ο έλεγχος ώρας αποστολής τα μετρά χωριστά.

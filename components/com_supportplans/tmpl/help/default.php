@@ -317,6 +317,9 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.39.5</div><div><ul>
+   <li>Έλεγχος ώρας αποστολής: τα μηνύματα που στέλνονται χειροκίνητα από το Dashboard μετρώνται χωριστά (στήλη «Χειροκίνητα») και δεν αλλοιώνουν τις ώρες της αυτόματης αποστολής.</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.39.4</div><div><ul>
    <li>Ρυθμίσεις email: «Ζώνη ώρας αποστολών» (π.χ. Europe/Athens), ανεξάρτητη από τη ζώνη ώρας του Joomla.</li>
    <li>Αυτόματη εκτέλεση → «Έλεγχος ώρας αποστολής»: ζώνη ώρας, κατάσταση της εργασίας, τρόπος εκκίνησης (Lazy Scheduler / cron) και, ανά ημέρα, πότε μπήκαν στην ουρά και πότε εστάλησαν τα αυτόματα μηνύματα.</li>

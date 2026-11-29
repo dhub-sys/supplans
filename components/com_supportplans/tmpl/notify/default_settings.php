@@ -195,9 +195,9 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
     <?php else: ?>Lazy Scheduler ανενεργός: η εργασία τρέχει από cron του hosting.<?php endif; ?></li>
   </ul>
   <?php if ($si['days']): ?>
-  <table class="table sp-table sp-n-diag-days"><thead><tr><th>Ημέρα</th><th>Αυτόματα μηνύματα</th><th>Μπήκαν στην ουρά</th><th>Εστάλησαν</th></tr></thead><tbody>
-   <?php foreach ($si['days'] as $d => $x): ?><tr><td><?php echo $e(Notify::dateGr($d)); ?></td><td><?php echo (int) $x['n']; ?></td><td><?php echo $e($x['queued']); ?></td><td><?php echo isset($x['first']) ? $e($x['first'] . ($x['last'] !== $x['first'] ? ' – ' . $x['last'] : '')) : '—'; ?></td></tr><?php endforeach; ?>
+  <table class="table sp-table sp-n-diag-days"><thead><tr><th>Ημέρα</th><th>Αυτόματα μηνύματα</th><th>Μπήκαν στην ουρά</th><th>Εστάλησαν</th><th>Χειροκίνητα</th></tr></thead><tbody>
+   <?php foreach ($si['days'] as $d => $x): ?><tr><td><?php echo $e(Notify::dateGr($d)); ?></td><td><?php echo (int) ($x['n'] ?? 0); ?></td><td><?php echo $e($x['queued'] ?? '—'); ?></td><td><?php echo isset($x['first']) ? $e($x['first'] . ($x['last'] !== $x['first'] ? ' – ' . $x['last'] : '')) : '—'; ?></td><td><?php echo (int) ($x['manual'] ?? 0) ?: '—'; ?></td></tr><?php endforeach; ?>
   </tbody></table>
-  <p class="sp-n-help">Υπενθυμίσεις, πληρωμές, ευχές και ενημερώσεις sites των τελευταίων 8 ημερών (όχι οι αποστολές/καμπάνιες). Αν η ώρα «Μπήκαν στην ουρά» είναι αργότερα από την ώρα αποστολής, η εργασία δεν έτρεξε στην ώρα της. Κάθε εκτέλεση στέλνει έως <?php echo (int) Notify::setting('notify_batch_size'); ?> μηνύματα.</p>
+  <p class="sp-n-help">Υπενθυμίσεις, πληρωμές, ευχές και ενημερώσεις sites των τελευταίων 8 ημερών (όχι οι αποστολές/καμπάνιες). Όσα στέλνετε χειροκίνητα από το Dashboard μετρώνται χωριστά, στη στήλη «Χειροκίνητα» (από την έκδοση 1.39.5 και μετά). Αν η ώρα «Μπήκαν στην ουρά» είναι αργότερα από την ώρα αποστολής, η εργασία δεν έτρεξε στην ώρα της. Κάθε εκτέλεση στέλνει έως <?php echo (int) Notify::setting('notify_batch_size'); ?> μηνύματα.</p>
   <?php endif; ?>
 </div>

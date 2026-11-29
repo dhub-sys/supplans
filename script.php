@@ -104,7 +104,7 @@ class Com_SupportplansInstallerScript
    '#__supportplans_update_rounds'=>['update_date'=>'date NULL'],
    '#__supportplans_notify_campaigns'=>['card_image'=>"varchar(500) NOT NULL DEFAULT ''",'send_at'=>'datetime NULL','subject_en'=>"varchar(255) NOT NULL DEFAULT ''",'body_en'=>'mediumtext NULL'],
    '#__supportplans_offer_sends'=>['doc_type'=>"varchar(20) NOT NULL DEFAULT 'offer'",'link_otp'=>'tinyint NOT NULL DEFAULT 0','link_expires'=>'datetime NULL'],
-   '#__supportplans_notify_messages'=>['service_ids'=>"varchar(1000) NOT NULL DEFAULT ''"],
+   '#__supportplans_notify_messages'=>['service_ids'=>"varchar(1000) NOT NULL DEFAULT ''",'manual'=>'tinyint(1) NOT NULL DEFAULT 0'],
    '#__supportplans_renewals'=>['old_status'=>"varchar(20) NOT NULL DEFAULT 'active'",'complimentary'=>'tinyint NOT NULL DEFAULT 0'],
    '#__supportplans_offers'=>[
     'client_id'=>'int unsigned NOT NULL DEFAULT 0',
