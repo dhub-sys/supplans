@@ -351,6 +351,16 @@ class SitesController extends BaseController
         $this->go('section=sites&id=' . $site);
     }
 
+    /** Sites list: the chosen version differences fixed from the history, in all sites. */
+    public function fixVersions(): void
+    {
+        $this->guard();
+        $keys = array_values(array_filter((array) $this->input->post->get('diff', [], 'array'), static fn($k) => is_string($k) && preg_match('/^[a-f0-9]{32}$/', $k)));
+        $n = $keys ? Sites::fixDiffs($keys) : 0;
+        $this->msg($n ? $n . ($n === 1 ? ' έκδοση διορθώθηκε' : ' εκδόσεις διορθώθηκαν') . ' σύμφωνα με το ιστορικό.' : 'Δεν επιλέχθηκε τίποτα.', $n ? 'message' : 'warning');
+        $this->go('section=sites');
+    }
+
     /** Removes duplicate updates already recorded. */
     public function dedupe(): void
     {

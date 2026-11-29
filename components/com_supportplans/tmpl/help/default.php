@@ -317,6 +317,9 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.39.2</div><div><ul>
+   <li>Sites: πίνακας «Εκδόσεις που διαφέρουν από το ιστορικό» για όλα τα sites, ομαδοποιημένος (π.χ. YOOtheme Pro 5.5.6 → 5.0.56 σε 149 sites), με διόρθωση των επιλεγμένων με ένα κλικ.</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.39.1</div><div><ul>
    <li>Σελίδα site: αν μια έκδοση διαφέρει από την τελευταία καταγραφή του ιστορικού (π.χ. «5.5.6» αντί «5.0.56»), εμφανίζεται προειδοποίηση με κουμπί «Ορισμός εκδόσεων από το ιστορικό».</li>
   </ul></div></div>

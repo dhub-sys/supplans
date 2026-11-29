@@ -181,6 +181,44 @@ final class Sites
         return $n;
     }
 
+    /**
+     * Items whose version differs from their latest recorded update, grouped:
+     * [key => ['name', 'cur', 'want', 'items' => [item id => site id]]], largest groups first.
+     */
+    public static function versionDiffs(): array
+    {
+        $db = self::db();
+        $latest = [];
+        foreach ($db->setQuery('SELECT site_id, name, new_version FROM ' . $db->quoteName(self::T_UPDATES) . ' ORDER BY created ASC, id ASC')->loadObjectList() as $r) {
+            $latest[(int) $r->site_id . '|' . mb_strtolower(trim($r->name))] = (string) $r->new_version;
+        }
+        $out = [];
+        foreach ($db->setQuery($db->getQuery(true)->select('id, site_id, name, version')->from($db->quoteName(self::T_ITEMS)))->loadObjectList() as $it) {
+            $want = $latest[(int) $it->site_id . '|' . mb_strtolower(trim($it->name))] ?? null;
+            $cur = trim((string) $it->version);
+            if ($want === null || $cur === $want) continue;
+            $k = md5(mb_strtolower(trim($it->name)) . '|' . $cur . '|' . $want);
+            $out[$k] = $out[$k] ?? ['name' => (string) $it->name, 'cur' => $cur, 'want' => $want, 'items' => []];
+            $out[$k]['items'][(int) $it->id] = (int) $it->site_id;
+        }
+        uasort($out, static fn($a, $b) => count($b['items']) <=> count($a['items']) ?: strcasecmp($a['name'], $b['name']));
+        return $out;
+    }
+
+    /** Sets the versions of the chosen groups of versionDiffs() to their recorded version. */
+    public static function fixDiffs(array $keys): int
+    {
+        $db = self::db();
+        $n = 0;
+        foreach (self::versionDiffs() as $k => $g) {
+            if (!in_array($k, $keys, true)) continue;
+            $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_ITEMS))->set('version=' . $db->quote($g['want']))
+                ->where('id IN (' . implode(',', array_keys($g['items'])) . ')'))->execute();
+            $n += count($g['items']);
+        }
+        return $n;
+    }
+
     public static function setItem(int $siteId, string $name, string $version, bool $core = false): void
     {
         $db = self::db();

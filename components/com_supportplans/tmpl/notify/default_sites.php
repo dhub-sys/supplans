@@ -11,6 +11,8 @@ $all = Sites::sites();
 $byCms = array_count_values(array_map(static fn($s) => $s->cms, $all));
 $noClient = count(array_filter($all, static fn($s) => !(int) $s->client_id));
 $assigning = ($this->filters['client'] ?? '') === 'none';
+$siteNames = [];
+foreach ($all as $s) $siteNames[(int) $s->id] = (string) $s->domain;
 ?>
 <section class="sp-dashboard-head">
   <div><span class="sp-eyebrow">Συντήρηση sites</span><h1>Sites</h1><p>Τα sites των πελατών με το CMS και τα extensions τους (plugins, themes, γλώσσες) και τις εκδόσεις τους. Μετά από κάθε μαζικό update, στο «Νέες ενημερώσεις» γράφετε τις νέες εκδόσεις. Κάθε πελάτης λαμβάνει σύνοψη με τις ενημερώσεις όλων των sites του, με τη συχνότητα που ορίζετε (π.χ. 1 ή 2 φορές τον μήνα).</p></div>
@@ -26,6 +28,24 @@ $assigning = ($this->filters['client'] ?? '') === 'none';
   <article><span>Extensions</span><strong><?php echo array_sum(array_map(static fn($s) => (int) $s->items, $all)); ?></strong><small>εγκαταστάσεις σε όλα τα sites</small></article>
 </section>
 <?php if ($noClient && !$assigning): ?><div class="sp-su-info"><b><?php echo $noClient; ?></b> sites δεν έχουν πελάτη. <a href="<?php echo NotifyUi::url('section=sites&client=none'); ?>">Αντιστοίχιση σε πελάτες →</a></div><?php endif; ?>
+<?php $diffs = $assigning ? [] : Sites::versionDiffs(); ?>
+<?php if ($diffs): ?>
+<div class="sp-card sp-n-diffs">
+  <h2>Εκδόσεις που διαφέρουν από το ιστορικό</h2>
+  <p class="sp-n-help">Η έκδοση που έχει το site είναι διαφορετική από την τελευταία ενημέρωση που έχει καταγραφεί, π.χ. «5.5.6» αντί «5.0.56». Επιλέξτε τις γραμμές που πρέπει να πάρουν την έκδοση του ιστορικού. Αφήστε ανεπίλεκτες όσες έχετε ενημερώσει πραγματικά χωρίς να τις καταγράψετε.</p>
+  <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.fixVersions', false)); ?>">
+   <table class="table sp-table"><thead><tr><th style="width:36px"><input type="checkbox" checked onclick="this.closest('table').querySelectorAll('tbody input').forEach(c=>c.checked=this.checked)" aria-label="Όλα"></th><th>Στοιχείο</th><th>Στα sites</th><th>Στο ιστορικό</th><th>Sites</th></tr></thead>
+   <tbody><?php foreach ($diffs as $k => $d): ?><tr>
+    <td><input type="checkbox" name="diff[]" value="<?php echo $e($k); ?>" checked></td>
+    <td><strong><?php echo $e($d['name']); ?></strong></td>
+    <td class="text-danger"><?php echo $e($d['cur'] !== '' ? $d['cur'] : '—'); ?></td>
+    <td><strong style="color:#067647"><?php echo $e($d['want']); ?></strong></td>
+    <td><?php $ids = array_values(array_unique($d['items'])); echo count($ids); ?> <small class="text-muted"><?php $names = array_map(static fn($sid) => (string) ($siteNames[$sid] ?? ''), array_slice($ids, 0, 4)); echo $e(implode(', ', array_filter($names)) . (count($ids) > 4 ? ', …' : '')); ?></small></td>
+   </tr><?php endforeach; ?></tbody></table>
+   <?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-primary">Ορισμός των επιλεγμένων από το ιστορικό</button>
+  </form>
+</div>
+<?php endif; ?>
 <?php if ($assigning): ?>
 <div class="sp-card">
   <div class="sp-title-row"><h2>Sites χωρίς πελάτη (<?php echo count($this->rows); ?>)</h2><a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=sites'); ?>">Όλα τα sites</a></div>
