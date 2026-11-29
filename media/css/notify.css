@@ -319,3 +319,8 @@ html body .sp-saas-root .sp-n-act>div>a,html body .sp-saas-root .sp-n-act>div>bu
 .sp-su-top .sp-su-date{padding:8px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px}
 .sp-assign{max-width:420px;padding:6px 9px;border:1px solid #d0d5dd;border-radius:8px;font-size:13.5px}
 .sp-sd-prev{width:130px;padding:6px 9px!important;border:1px solid #d0d5dd;border-radius:8px;font-size:13.5px}.sp-sd-missing{border-color:#fedf89!important;background:#fffcf5!important}
+/* v1.39.0 — English versions of the texts */
+html body details.sp-n-en{border:1px solid #d6e4ff;background:#f5f8ff;border-radius:10px;padding:0 14px;margin:6px 0}
+html body details.sp-n-en>summary{cursor:pointer;padding:11px 0;font-weight:600;color:#1d4ed8;list-style-position:inside}
+html body details.sp-n-en[open]>summary{border-bottom:1px solid #d6e4ff;margin-bottom:10px}
+html body details.sp-n-en>.sp-grid,html body details.sp-n-en>.sp-field{padding-bottom:12px}

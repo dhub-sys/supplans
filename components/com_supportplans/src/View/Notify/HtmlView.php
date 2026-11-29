@@ -61,6 +61,7 @@ class HtmlView extends BaseHtmlView
     public int $total = 0;
     public int $page = 1;
     public array $preview = [];
+    public array $previewEn = [];
     /** service id => ['date' => next reminder, 'size' => services in its group] */
     public array $schedule = [];
     /** Renewals summary of the services page (Notify::summary). */
@@ -236,14 +237,18 @@ class HtmlView extends BaseHtmlView
                     $presets = Notify::campaignPresets();
                     $preset = $in->getCmd('preset', '');
                     if (!$this->selected && isset($presets[$preset])) {
-                        [, $subject, $body, $date] = $presets[$preset];
-                        $this->preset = (object) ['subject' => $subject, 'body' => $body, 'send_date' => $date, 'send_time' => $date !== '' ? '09:30' : ''];
+                        [, $subject, $body, $date, $subjectEn, $bodyEn] = $presets[$preset];
+                        $this->preset = (object) ['subject' => $subject, 'body' => $body, 'subject_en' => $subjectEn, 'body_en' => $bodyEn, 'send_date' => $date, 'send_time' => $date !== '' ? '09:30' : ''];
                     }
                     if ($this->selected) {
                         $s = Factory::getApplication()->getSession();
                         $me = (object) ['id' => 0, 'name' => (string) $s->get('supportplans.auth.name', ''), 'company' => '', 'email' => (string) $s->get('supportplans.auth.email', ''), 'status' => 'active'];
                         [$subject, $body] = Notify::buildCampaign($this->selected, $me);
                         $this->preview = ['subject' => $subject, 'body' => $body];
+                        if (trim((string) ($this->selected->subject_en ?? '')) !== '' && trim((string) ($this->selected->body_en ?? '')) !== '') {
+                            [$subject, $body] = Notify::buildCampaign($this->selected, (object) ((array) $me + ['lang' => 'en']));
+                            $this->previewEn = ['subject' => $subject, 'body' => $body];
+                        }
                         $aud = json_decode((string) $this->selected->audience, true) ?: ['mode' => 'all'];
                         $this->total = $this->selected->status === 'draft' ? count(Notify::audience($aud)) : (int) $this->selected->recipients;
                     }
@@ -310,7 +315,7 @@ class HtmlView extends BaseHtmlView
                 if ($pv && isset($this->rows[$pv]) && $this->rows[$pv]['client']) {
                     $p = $this->rows[$pv];
                     [$subject, $body] = \Support\Component\Supportplans\Site\Helper\Sites::buildMessage($p['groups'], (object) (['id' => 0] + (array) $p['client']),
-                        \Support\Component\Supportplans\Site\Helper\Sites::periodLabel($p['from'], $p['to']));
+                        \Support\Component\Supportplans\Site\Helper\Sites::periodFor($p['client'], $p['from'], $p['to']));
                     $this->sitePreview = ['i' => $pv, 'to' => $p['client']->email, 'subject' => $subject, 'body' => $body];
                 }
                 break;

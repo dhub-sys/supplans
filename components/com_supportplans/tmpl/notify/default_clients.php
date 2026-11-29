@@ -24,7 +24,7 @@ $e = [NotifyUi::class, 'e'];
     <tbody>
     <?php foreach ($this->rows as $c): ?>
       <tr>
-        <td><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $c->id); ?>"><strong><?php echo $e($c->name ?: '—'); ?></strong></a><?php if ($c->company !== ''): ?><br><small class="text-muted"><?php echo $e($c->company); ?></small><?php endif; ?></td>
+        <td><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $c->id); ?>"><strong><?php echo $e($c->name ?: '—'); ?></strong></a><?php if (($c->lang ?? 'el') === 'en'): ?> <span class="badge bg-info" title="Επικοινωνία στα αγγλικά">EN</span><?php endif; ?><?php if ($c->company !== ''): ?><br><small class="text-muted"><?php echo $e($c->company); ?></small><?php endif; ?></td>
         <td><?php echo $e($c->email); ?></td>
         <td class="sp-center"><?php echo (int) $c->active_services; ?></td>
         <td><?php echo NotifyUi::status($c->status, Notify::CLIENT_STATUSES); ?></td>

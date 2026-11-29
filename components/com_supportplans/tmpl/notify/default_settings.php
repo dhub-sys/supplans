@@ -117,6 +117,15 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
    <label class="sp-wide">Φράση από τη 2η υπενθύμιση (πολλές υπηρεσίες)<input name="notify_paid_notice_multi" value="<?php echo $e($v('notify_paid_notice_multi')); ?>"></label>
    <label class="sp-wide">Φράση στις υπενθυμίσεις μετά τη λήξη<input name="notify_paid_notice_after" value="<?php echo $e($v('notify_paid_notice_after')); ?>"></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο email</span><textarea name="notify_renewal_body" rows="14" data-sp-editor><?php echo $e($v('notify_renewal_body')); ?></textarea></div>
+   <?php echo NotifyUi::englishFields([
+       'notify_greeting' => ['Γενική προσφώνηση {greeting}'],
+       'notify_renewal_subject' => ['Θέμα – πριν τη λήξη'], 'notify_subject_today' => ['Θέμα – λήγει σήμερα'], 'notify_subject_after' => ['Θέμα – έχει λήξει'],
+       'notify_phrase_before' => ['Διατύπωση πριν τη λήξη'], 'notify_phrase_today' => ['Διατύπωση την ημέρα λήξης'], 'notify_phrase_after' => ['Διατύπωση μετά τη λήξη'],
+       'notify_intro_single' => ['Εισαγωγή – μία υπηρεσία'], 'notify_intro_multi' => ['Εισαγωγή – πολλές υπηρεσίες'],
+       'notify_expired_text' => ['Κείμενο μετά τη λήξη (γενικό)', 'editor', 5],
+       'notify_paid_notice' => ['Φράση από τη 2η υπενθύμιση (μία υπηρεσία)'], 'notify_paid_notice_multi' => ['Φράση από τη 2η υπενθύμιση (πολλές υπηρεσίες)'], 'notify_paid_notice_after' => ['Φράση μετά τη λήξη'],
+       'notify_renewal_body' => ['Κείμενο email', 'editor', 14],
+   ], 'Τα ονόματα των υπηρεσιών στέλνονται όπως είναι στον κατάλογο. Τα σταθερά μέρη (πίνακες, ημερομηνίες, «expires in…», σύνδεσμος διαγραφής) μεταφράζονται αυτόματα.'); ?>
   </div>
   <?php if (strpos($v('notify_renewal_body'), '{services_status}') === false): ?><p class="sp-n-warning">Το κείμενο δεν περιέχει <code>{services_status}</code>: στις συνδυαστικές υπενθυμίσεις δεν θα φαίνονται όλες οι υπηρεσίες.</p><?php endif; ?>
   <p class="sp-n-help"><b>Διατυπώσεις:</b> επιλέγονται αυτόματα για κάθε υπηρεσία ανάλογα με την ημερομηνία: πριν, την ημέρα ή μετά τη λήξη. Μεταβλητές <code>{date}</code> (ημερομηνία λήξης) και <code>{days}</code>. Το θέμα ακολουθεί την πιο επείγουσα υπηρεσία του μηνύματος (<code>{services}</code> = οι υπηρεσίες, <code>{date}</code> = η πρώτη λήξη).</p>
@@ -131,6 +140,7 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
    <label>Προεπιλεγμένο διάστημα (ημέρες)<input type="number" name="notify_invoice_interval" min="1" max="365" value="<?php echo (int) Notify::setting('notify_invoice_interval'); ?>"></label>
    <label class="sp-wide">Θέμα<input name="notify_invoice_subject" value="<?php echo $e($v('notify_invoice_subject')); ?>"></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο</span><textarea name="notify_invoice_body" rows="10" data-sp-editor><?php echo $e($v('notify_invoice_body')); ?></textarea></div>
+   <?php echo NotifyUi::englishFields(['notify_invoice_subject' => ['Θέμα'], 'notify_invoice_body' => ['Κείμενο', 'editor', 10]]); ?>
   </div>
   <p class="sp-n-help">Μεταβλητές: <code>{greeting}</code> <code>{client_name}</code> <code>{invoice_number}</code> <code>{invoice_date}</code> <code>{amount}</code> <code>{days}</code> (ημέρες από το παραστατικό) <code>{reminder_no}</code> (α/α υπενθύμισης) <code>{company}</code>, και σε δική του γραμμή <code>{banks}</code> (τραπεζικοί λογαριασμοί). Το διάστημα μπορεί να αλλάξει σε κάθε παραστατικό.</p>
  </div>
@@ -139,6 +149,7 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
   <div class="sp-grid">
    <label class="sp-wide">Θέμα<input name="notify_report_subject" value="<?php echo $e($v('notify_report_subject')); ?>"></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο</span><textarea name="notify_report_body" rows="12" data-sp-editor><?php echo $e($v('notify_report_body')); ?></textarea></div>
+   <?php echo NotifyUi::englishFields(['notify_report_subject' => ['Θέμα'], 'notify_report_body' => ['Κείμενο', 'editor', 12]]); ?>
   </div>
   <p class="sp-n-help">Μεταβλητές: <?php echo $vars; ?> <code>{period}</code>, και σε δική τους γραμμή <code>{summary}</code> (σύνοψη εργασιών) και <code>{updates}</code> (πίνακας ενημερώσεων).</p>
  </div>
@@ -149,7 +160,8 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
   <h2>Δοκιμαστική αποστολή</h2>
   <form method="post" action="<?php echo $e(OfferHelper::url('task=notify.sendTest', false)); ?>" class="sp-n-filters">
     <input type="email" name="to" required value="<?php echo $e($me); ?>">
-    <?php echo NotifyUi::select('template', ['renewal' => 'Υπενθύμιση (μία υπηρεσία)', 'group' => 'Συνδυαστική υπενθύμιση (3 υπηρεσίες)', 'report' => 'Αναφορά maintenance'], 'renewal'); ?>
+    <?php echo NotifyUi::select('template', ['renewal' => 'Υπενθύμιση (μία υπηρεσία)', 'group' => 'Συνδυαστική υπενθύμιση (3 υπηρεσίες)', 'report' => 'Αναφορά maintenance', 'invoice' => 'Υπενθύμιση πληρωμής'], 'renewal'); ?>
+    <label class="sp-check"><input type="checkbox" name="lang_en" value="1"> 🇬🇧 στα αγγλικά</label>
     <?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-outline-primary">Αποστολή δοκιμαστικού</button>
   </form>
   <p class="sp-n-help">Στέλνει το αποθηκευμένο πρότυπο με ενδεικτικά στοιχεία.</p>

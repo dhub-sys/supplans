@@ -78,4 +78,28 @@ final class NotifyUi
         }
         return $html . '</select>';
     }
+
+    /**
+     * The English versions of template fields ("<key>_en"), in a collapsible card: $fields
+     * [key => [label, 'input'|'editor'|'textarea', rows]]. Values are the saved ones or the default translation.
+     */
+    public static function englishFields(array $fields, string $intro = ''): string
+    {
+        $params = \Joomla\CMS\Component\ComponentHelper::getParams('com_supportplans');
+        $html = '<details class="sp-wide sp-n-en"><summary>🇬🇧 English — κείμενα για πελάτες με «Επικοινωνία στα αγγλικά»</summary>'
+            . '<p class="sp-n-help">' . ($intro !== '' ? $intro . ' ' : '') . 'Οι μεταβλητές είναι οι ίδιες με τα ελληνικά. Ό,τι μείνει κενό παίρνει την προεπιλεγμένη αγγλική μετάφραση.</p><div class="sp-grid">';
+        foreach ($fields as $key => $f) {
+            [$label, $type] = [$f[0], $f[1] ?? 'input'];
+            $saved = $params->get($key . '_en', null);
+            $val = is_string($saved) && trim($saved) !== '' ? $saved : (Notify::DEFAULTS_EN[$key] ?? '');
+            $name = self::e($key . '_en');
+            if ($type === 'input') {
+                $html .= '<label class="sp-wide">' . self::e($label) . '<input name="' . $name . '" value="' . self::e($val) . '"></label>';
+            } else {
+                $html .= '<div class="sp-wide sp-field"><span class="sp-field-label">' . self::e($label) . '</span><textarea name="' . $name . '" rows="' . (int) ($f[2] ?? 10) . '"'
+                    . ($type === 'editor' ? ' data-sp-editor' : '') . '>' . self::e($val) . '</textarea></div>';
+            }
+        }
+        return $html . '</div></details>';
+    }
 }

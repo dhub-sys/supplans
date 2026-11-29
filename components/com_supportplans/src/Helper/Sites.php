@@ -20,6 +20,7 @@ final class Sites
     public const CMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress', 'other' => 'Άλλο'];
     public const STATUSES = ['active' => 'Ενεργό', 'inactive' => 'Ανενεργό'];
     public const ROUND_STATUSES = ['draft' => 'Πρόχειρο', 'logged' => 'Καταγράφηκε', 'sent' => 'Εστάλη άμεσα', 'applied' => 'Χωρίς ενημέρωση πελάτη'];
+    public const MONTHS_EN = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     public const MONTHS = [1 => 'Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
 
     private static function db()
@@ -150,6 +151,36 @@ final class Sites
     }
 
     /** Sets the version of one item of a site (adds it when missing). */
+    /**
+     * Versions of the sites in line with their history: an item gets the new version of its
+     * latest recorded update when it is older ($force: also when it differs, e.g. a typo
+     * "5.5.6" for "5.0.56"). Returns the items changed.
+     */
+    public static function syncVersions(?array $siteIds = null, bool $force = false): int
+    {
+        $db = self::db();
+        $u = $db->quoteName(self::T_UPDATES);
+        $in = $siteIds !== null ? 'site_id IN (' . (implode(',', array_map('intval', $siteIds)) ?: '0') . ')' : '';
+        $rows = $db->setQuery("SELECT site_id, name, new_version FROM $u" . ($in !== '' ? " WHERE $in" : '') . ' ORDER BY created ASC, id ASC')->loadObjectList();
+        if (!$rows) return 0;
+        $latest = [];
+        foreach ($rows as $r) {
+            $latest[(int) $r->site_id . '|' . mb_strtolower(trim($r->name))] = (string) $r->new_version;
+        }
+        $q = $db->getQuery(true)->select('id, site_id, name, version')->from($db->quoteName(self::T_ITEMS));
+        if ($in !== '') $q->where($in);
+        $n = 0;
+        foreach ($db->setQuery($q)->loadObjectList() as $it) {
+            $want = $latest[(int) $it->site_id . '|' . mb_strtolower(trim($it->name))] ?? null;
+            $cur = trim((string) $it->version);
+            if ($want === null || $cur === $want) continue;
+            if (!$force && $cur !== '' && self::vcmp($cur, $want) >= 0) continue;
+            $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_ITEMS))->set('version=' . $db->quote($want))->where('id=' . (int) $it->id))->execute();
+            $n++;
+        }
+        return $n;
+    }
+
     public static function setItem(int $siteId, string $name, string $version, bool $core = false): void
     {
         $db = self::db();
@@ -341,7 +372,7 @@ final class Sites
         $cell = 'padding:9px 12px;font-family:' . $font . ';font-size:14px;line-height:20px;mso-line-height-rule:exactly;border-top:1px solid #eef0f4;text-align:left;vertical-align:top;';
         $head = 'padding:9px 12px;font-family:' . $font . ';font-size:13px;line-height:18px;background:' . $b['accent'] . ';color:' . $b['secondary'] . ';font-weight:bold;text-align:left;';
         $html = '<table class="sp-n-data" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;border-spacing:0;margin:14px 0;border:1px solid #e4e7ec;border-radius:8px;overflow:hidden;">'
-            . '<tr>' . ($dated ? '<th style="' . $head . '">Ημερομηνία</th>' : '') . '<th style="' . $head . '">Ενημέρωση</th><th style="' . $head . '">Προηγούμενη έκδοση</th><th style="' . $head . '">Νέα έκδοση</th></tr>';
+            . '<tr>' . ($dated ? '<th style="' . $head . '">' . Notify::t('Ημερομηνία') . '</th>' : '') . '<th style="' . $head . '">' . Notify::t('Ενημέρωση') . '</th><th style="' . $head . '">' . Notify::t('Προηγούμενη έκδοση') . '</th><th style="' . $head . '">' . Notify::t('Νέα έκδοση') . '</th></tr>';
         $e = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $prev = null;
         $part = null;
@@ -351,7 +382,7 @@ final class Sites
             // With a CMS update: a heading for the CMS part and one for the plugins.
             $core = self::isCore($u['n']);
             if ($hasCore && $core !== $part) {
-                $html .= '<tr><td colspan="' . $cols . '" style="' . $section . '">' . $e($core ? 'Πλατφόρμα - CMS: ' . self::coreLabel($u['n']) : 'Plugins & επεκτάσεις') . '</td></tr>';
+                $html .= '<tr><td colspan="' . $cols . '" style="' . $section . '">' . $e($core ? Notify::t('Πλατφόρμα - CMS: ') . self::coreLabel($u['n']) : Notify::t('Plugins & επεκτάσεις')) . '</td></tr>';
                 $part = $core;
                 $prev = null;
             }
@@ -368,11 +399,12 @@ final class Sites
             $days = count(array_unique(array_column($updates, 'd')));
             $n = count($updates);
             // One list for several sites: the total is per site × sites.
+            $word = Notify::t($n === 1 ? 'ενημέρωση' : 'ενημερώσεις');
             $total = $sites > 1
-                ? $n . ' ' . ($n === 1 ? 'ενημέρωση' : 'ενημερώσεις') . ' × ' . $sites . ' ιστοσελίδες = <strong>' . ($n * $sites) . ' ενημερώσεις</strong>'
-                : '<strong>' . $n . ' ' . ($n === 1 ? 'ενημέρωση' : 'ενημερώσεις') . '</strong>';
-            $html .= '<tr><td colspan="' . $cols . '" style="' . $cell . 'background:#f9fafb;color:#475467;font-size:13px;">Σύνολο: ' . $total
-                . ($days > 1 ? ', σε ' . $days . ' ημερομηνίες' : '') . '</td></tr>';
+                ? $n . ' ' . $word . ' × ' . $sites . ' ' . Notify::t('ιστοσελίδες') . ' = <strong>' . ($n * $sites) . ' ' . Notify::t('ενημερώσεις') . '</strong>'
+                : '<strong>' . $n . ' ' . $word . '</strong>';
+            $html .= '<tr><td colspan="' . $cols . '" style="' . $cell . 'background:#f9fafb;color:#475467;font-size:13px;">' . Notify::t('Σύνολο') . ': ' . $total
+                . ($days > 1 ? ', ' . Notify::t('σε') . ' ' . $days . ' ' . Notify::t('ημερομηνίες') : '') . '</td></tr>';
         }
         return $html . '</table>';
     }
@@ -406,9 +438,9 @@ final class Sites
     public static function siteList(array $domains): string
     {
         $domains = array_values($domains);
-        if (count($domains) > 3) return count($domains) . ' ιστοσελίδες';
+        if (count($domains) > 3) return count($domains) . ' ' . Notify::t('ιστοσελίδες');
         if (count($domains) < 2) return (string) ($domains[0] ?? '');
-        return implode(', ', array_slice($domains, 0, -1)) . ' και ' . end($domains);
+        return implode(', ', array_slice($domains, 0, -1)) . Notify::t(' και ') . end($domains);
     }
 
     /**
@@ -460,7 +492,7 @@ final class Sites
                 $names = array_map(static fn($s) => htmlspecialchars((string) $s->domain, ENT_QUOTES, 'UTF-8'), $m['sites']);
                 $cms = array_unique(array_filter(array_map(static fn($s) => $s->cms !== 'other' ? (self::CMS[$s->cms] ?? '') : '', $m['sites'])));
                 $html .= '<p style="margin:18px 0 0;font-family:' . $font . ';font-size:15px;line-height:22px;"><strong>🌐 ' . implode(', ', $names) . '</strong>'
-                    . ($cms ? ' <span style="color:#667085;font-size:13px;">· ' . implode(' / ', $cms) . (count($m['sites']) > 1 ? ' · ' . count($m['sites']) . ' ιστοσελίδες με τις ίδιες ενημερώσεις' : '') . '</span>' : '') . '</p>';
+                    . ($cms ? ' <span style="color:#667085;font-size:13px;">· ' . implode(' / ', $cms) . (count($m['sites']) > 1 ? ' · ' . count($m['sites']) . ' ' . Notify::t('ιστοσελίδες με τις ίδιες ενημερώσεις') : '') . '</span>' : '') . '</p>';
             }
             $html .= self::updatesTable($m['updates'], count($m['sites']));
         }
@@ -468,7 +500,9 @@ final class Sites
         $sites = array_sum(array_map(static fn($m) => count($m['sites']), $merged));
         if ($sites > 1 && count($merged) > 1) {
             $all = array_sum(array_map(static fn($m) => count($m['updates']) * count($m['sites']), $merged));
-            $html .= '<p style="margin:4px 0 16px;font-family:' . $font . ';font-size:15px;line-height:22px;">Συνολικά πραγματοποιήθηκαν <strong>' . $all . ' ενημερώσεις</strong> σε <strong>' . $sites . ' ιστοσελίδες</strong>.</p>';
+            $html .= '<p style="margin:4px 0 16px;font-family:' . $font . ';font-size:15px;line-height:22px;">' . (Notify::en()
+                ? 'In total, <strong>' . $all . ' updates</strong> were carried out on <strong>' . $sites . ' websites</strong>.'
+                : 'Συνολικά πραγματοποιήθηκαν <strong>' . $all . ' ενημερώσεις</strong> σε <strong>' . $sites . ' ιστοσελίδες</strong>.') . '</p>';
         }
         return $html;
     }
@@ -479,19 +513,36 @@ final class Sites
      */
     public static function buildMessage(array $groups, object $client, string $period = ''): array
     {
+        $prev = Notify::useLang($client);
+        try {
+            return self::buildMessageIn($groups, $client, $period);
+        } finally {
+            Notify::useLang($prev);
+        }
+    }
+
+    private static function buildMessageIn(array $groups, object $client, string $period): array
+    {
+        $en = Notify::en();
         $domains = array_map(static fn($g) => (string) $g['site']->domain, $groups);
         $cms = array_unique(array_filter(array_map(static fn($g) => self::CMS[$g['site']->cms] ?? '', $groups)));
         $vars = Notify::clientVars($client) + [
             'site' => self::siteList($domains),
             // "στην ιστοσελίδα σας acme.gr" / "στις ιστοσελίδες σας" (each one has its heading).
-            'site_phrase' => count($domains) > 1 ? 'στις ιστοσελίδες σας' : 'στην ιστοσελίδα σας ' . ($domains[0] ?? ''),
-            'site_of' => count($domains) > 1 ? 'των ιστοσελίδων σας' : 'της ιστοσελίδας σας',
+            'site_phrase' => $en
+                ? (count($domains) > 1 ? 'on your websites' : 'on your website ' . ($domains[0] ?? ''))
+                : (count($domains) > 1 ? 'στις ιστοσελίδες σας' : 'στην ιστοσελίδα σας ' . ($domains[0] ?? '')),
+            'site_of' => $en ? (count($domains) > 1 ? 'your websites' : 'your website') : (count($domains) > 1 ? 'των ιστοσελίδων σας' : 'της ιστοσελίδας σας'),
             // "του Joomla και των plugins" / "των plugins": what was updated.
-            'updates_scope' => (static function () use ($groups): string {
+            'updates_scope' => (static function () use ($groups, $en): string {
                 $cores = [];
                 foreach ($groups as $g) foreach ($g['updates'] as $u) if (self::isCore($u['n'])) $cores[self::coreLabel($u['n'])] = true;
                 $hasExt = false;
                 foreach ($groups as $g) foreach ($g['updates'] as $u) if (!self::isCore($u['n'])) $hasExt = true;
+                if ($en) {
+                    $c = implode(' and ', array_keys($cores));
+                    return $c !== '' ? $c . ($hasExt ? ' and the plugins' : '') : 'the plugins';
+                }
                 $c = implode(' και του ', array_keys($cores));
                 return $c !== '' ? 'του ' . $c . ($hasExt ? ' και των plugins' : '') : 'των plugins';
             })(),
@@ -568,9 +619,20 @@ final class Sites
     public static function periodLabel(string $fromYmd, string $toYmd): string
     {
         if (substr($fromYmd, 0, 7) === substr($toYmd, 0, 7)) {
-            return self::MONTHS[(int) substr($fromYmd, 5, 2)] . ' ' . substr($fromYmd, 0, 4);
+            return (Notify::en() ? self::MONTHS_EN : self::MONTHS)[(int) substr($fromYmd, 5, 2)] . ' ' . substr($fromYmd, 0, 4);
         }
         return Notify::dateGr($fromYmd) . ' – ' . Notify::dateGr($toYmd);
+    }
+
+    /** periodLabel in the language of the client. */
+    public static function periodFor($client, string $fromYmd, string $toYmd): string
+    {
+        $prev = Notify::useLang($client);
+        try {
+            return self::periodLabel($fromYmd, $toYmd);
+        } finally {
+            Notify::useLang($prev);
+        }
     }
 
     public static function hasUpdate(int $siteId, string $name, string $new): bool
@@ -745,6 +807,7 @@ final class Sites
             $entries[] = ['n' => $item, 'o' => $old, 'v' => $new];
         }
         $r['sites'] = count($touched);
+        if ($touched) self::syncVersions(array_keys($touched));
         // «Τελευταία ενημέρωση» of the sites: their latest recorded update.
         if ($touched) {
             $u = $db->quoteName(self::T_UPDATES);
@@ -837,7 +900,8 @@ final class Sites
             foreach ($groups as $g) {
                 $ids = array_merge($ids, $g['ids']);
             }
-            [$subject, $body] = self::buildMessage($groups, $c['client'], self::periodLabel($c['from'], $c['to']));
+            $period = self::periodFor($c['client'], $c['from'], $c['to']);
+            [$subject, $body] = self::buildMessage($groups, $c['client'], $period);
             $id = Notify::queue(['client_id' => $cid, 'kind' => 'siteupdate', 'ref' => 'sitedigest:' . $cid . ':' . gmdate('YmdHis') . ':' . bin2hex(random_bytes(3)),
                 'to_email' => $c['client']->email, 'subject' => $subject, 'body' => $body]);
             if ($id && $ids) {

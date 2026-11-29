@@ -49,6 +49,14 @@ $card = (string) ($k->card_image ?? '');
    <label class="sp-wide">Θέμα *<input name="subject" required value="<?php echo $e($src->subject ?? ''); ?>"<?php echo $dis; ?>></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο</span><textarea name="body" rows="14"<?php echo $locked ? ' disabled' : ' data-sp-editor'; ?>><?php echo $e($src->body ?? ''); ?></textarea>
    <p class="sp-n-help">Μεταβλητές: <code>{photo}</code> (η φωτογραφία, σε δική της γραμμή) <code>{greeting}</code> (προσφώνηση) <code>{client_name}</code> <code>{client_company}</code> <code>{client_email}</code> <code>{services_list}</code> (οι ενεργές υπηρεσίες του πελάτη) και <code>{banks}</code> (τραπεζικοί λογαριασμοί), σε δική τους γραμμή, <code>{company}</code>. Ο σύνδεσμος διαγραφής από τις ενημερώσεις μπαίνει αυτόματα στο τέλος.</p></div>
+   <?php $hasEn = trim((string) ($src->subject_en ?? '')) !== '' || trim((string) ($src->body_en ?? '')) !== ''; ?>
+   <details class="sp-wide sp-n-en"<?php echo $hasEn ? ' open' : ''; ?>><summary>🇬🇧 English — για πελάτες με «Επικοινωνία στα αγγλικά» (προαιρετικά)</summary>
+    <p class="sp-n-help">Αν συμπληρωθούν και τα δύο, οι πελάτες με «Επικοινωνία στα αγγλικά» λαμβάνουν αυτό το κείμενο· αλλιώς λαμβάνουν το ελληνικό. Ίδιες μεταβλητές.</p>
+    <div class="sp-grid">
+     <label class="sp-wide">Subject<input name="subject_en" value="<?php echo $e($src->subject_en ?? ''); ?>"<?php echo $dis; ?>></label>
+     <div class="sp-wide sp-field"><span class="sp-field-label">Text</span><textarea name="body_en" rows="12"<?php echo $locked ? ' disabled' : ' data-sp-editor'; ?>><?php echo $e($src->body_en ?? ''); ?></textarea></div>
+    </div>
+   </details>
    <div class="sp-wide sp-field sp-n-card">
     <span class="sp-field-label">Φωτογραφία / κάρτα (προαιρετικά)</span>
     <div class="sp-n-card-row">
@@ -84,4 +92,6 @@ $card = (string) ($k->card_image ?? '');
 <?php if ($this->preview): ?>
 <div class="sp-card"><h2>Προεπισκόπηση</h2><dl class="sp-n-meta"><dt>Θέμα</dt><dd><?php echo $e($this->preview['subject']); ?></dd></dl>
 <?php echo NotifyUi::preview($this->preview['body']); ?></div>
+<?php if ($this->previewEn): ?><div class="sp-card"><h2>🇬🇧 Προεπισκόπηση (αγγλικά)</h2><dl class="sp-n-meta"><dt>Subject</dt><dd><?php echo $e($this->previewEn['subject']); ?></dd></dl>
+<?php echo NotifyUi::preview($this->previewEn['body']); ?></div><?php endif; ?>
 <?php endif; ?>

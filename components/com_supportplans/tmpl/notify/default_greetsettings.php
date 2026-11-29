@@ -31,6 +31,7 @@ $v = static fn($k) => (string) Notify::setting($k);
   <div class="sp-grid">
    <label class="sp-wide">Θέμα<input name="notify_nameday_subject" value="<?php echo $e($v('notify_nameday_subject')); ?>"></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο</span><textarea name="notify_nameday_body" rows="8" data-sp-editor><?php echo $e($v('notify_nameday_body')); ?></textarea></div>
+   <?php echo NotifyUi::englishFields(['notify_nameday_subject' => ['Θέμα'], 'notify_nameday_body' => ['Κείμενο', 'editor', 8]], 'Το πανό «Χρόνια Πολλά!» γίνεται αυτόματα «Happy Name Day!».'); ?>
    <div class="sp-wide sp-field sp-n-card">
     <span class="sp-field-label">Κάρτα (προαιρετικά)</span>
     <div class="sp-n-card-row">

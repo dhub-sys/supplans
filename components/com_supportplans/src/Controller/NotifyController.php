@@ -147,6 +147,7 @@ class NotifyController extends BaseController
             'nameday' => Notify::namedayValue($this->input->post->getInt('nd_day', 0), $this->input->post->getInt('nd_month', 0), $this->input->post->getCmd('nd_movable', '')),
             'notes' => mb_substr(trim((string) $this->input->post->getString('notes', '')), 0, 5000),
             'status' => isset(Notify::CLIENT_STATUSES[$status]) ? $status : 'active',
+            'lang' => $this->input->post->getInt('lang_en', 0) ? 'en' : 'el',
         ], $id);
         $this->msg('Ο πελάτης αποθηκεύτηκε.');
         $this->go('section=clients&id=' . $id);
@@ -427,6 +428,8 @@ class NotifyController extends BaseController
             'duration_months' => max(1, min(120, $this->input->post->getInt('duration_months', 12))),
             'reminder_days' => $this->days('reminder_days'),
             'expired_text' => mb_substr(trim($this->text('expired_text')), 0, 20000),
+            'name_en' => $this->str('name_en', 255),
+            'expired_text_en' => mb_substr(trim($this->text('expired_text_en')), 0, 20000),
             'auto_remind' => $this->input->post->getInt('auto_remind', 0) ? 1 : 0,
             'published' => $this->input->post->getInt('published', 1) ? 1 : 0,
             'ordering' => $this->input->post->getInt('ordering', 0),
@@ -848,6 +851,7 @@ class NotifyController extends BaseController
         }
         $id = $this->store(Notify::T_CAMPAIGNS, [
             'subject' => $this->str('subject', 255), 'body' => $this->text('body'), 'audience' => json_encode($aud),
+            'subject_en' => $this->str('subject_en', 255), 'body_en' => $this->text('body_en'),
             'card_image' => $card, 'send_at' => $sendAt,
         ] + ($id ? [] : ['status' => 'draft']), $id);
         $campaign = Notify::campaign($id);
@@ -856,6 +860,11 @@ class NotifyController extends BaseController
             $me = $this->me();
             [$subject, $body] = Notify::buildCampaign($campaign, $me);
             $ok = Notify::sendTest($me->email, $subject, $body, 'greeting');
+            if ($ok && trim((string) $campaign->subject_en) !== '' && trim((string) $campaign->body_en) !== '') {
+                // The English version too.
+                [$subject, $body] = Notify::buildCampaign($campaign, (object) ((array) $me + ['lang' => 'en']));
+                Notify::sendTest($me->email, $subject, $body, 'greeting');
+            }
             $this->msg($ok ? 'Δοκιμαστικό εστάλη στο ' . $me->email . '.' : 'Η δοκιμαστική αποστολή απέτυχε — δείτε το Ιστορικό.', $ok ? 'message' : 'error');
         } elseif ($do === 'send' || $do === 'schedule') {
             if (trim($campaign->subject) === '' || trim($campaign->body) === '') {
@@ -863,7 +872,7 @@ class NotifyController extends BaseController
                 $this->go('section=campaigns&id=' . $id);
                 return;
             }
-            if (($left = Notify::unfilled($campaign->subject . ' ' . $campaign->body)) !== '') {
+            if (($left = Notify::unfilled($campaign->subject . ' ' . $campaign->body . ' ' . ($campaign->subject_en ?? '') . ' ' . ($campaign->body_en ?? ''))) !== '') {
                 $this->msg('Συμπληρώστε στο κείμενο το «' . $left . '» πριν από την αποστολή.', 'error');
                 $this->go('section=campaigns&id=' . $id);
                 return;
@@ -1021,6 +1030,10 @@ class NotifyController extends BaseController
             'notify_report_subject' => $this->str('notify_report_subject', 255),
             'notify_report_body' => $this->text('notify_report_body'),
         ];
+        $values += Notify::englishValues(['notify_greeting', 'notify_renewal_subject', 'notify_subject_today', 'notify_subject_after', 'notify_phrase_before',
+            'notify_phrase_today', 'notify_phrase_after', 'notify_intro_single', 'notify_intro_multi', 'notify_expired_text', 'notify_paid_notice',
+            'notify_paid_notice_multi', 'notify_paid_notice_after', 'notify_renewal_body', 'notify_invoice_subject', 'notify_invoice_body',
+            'notify_report_subject', 'notify_report_body']);
         foreach ($values as $k => $v) {
             OfferHelper::saveParam($k, $v);
         }
@@ -1044,7 +1057,7 @@ class NotifyController extends BaseController
             'notify_banner_bg3' => $this->input->post->getInt('notify_banner_use3', 0) ? $this->hex('notify_banner_bg3') : '-',
             'notify_banner_text' => $this->hex('notify_banner_text'),
             'notify_nameday_image' => $this->saveCardImage('notify_nameday_upload') ?? mb_substr(trim((string) $this->input->post->getString('notify_nameday_image', '')), 0, 500),
-        ];
+        ] + Notify::englishValues(['notify_nameday_subject', 'notify_nameday_body']);
         foreach ($values as $k => $v) {
             OfferHelper::saveParam($k, $v);
         }
@@ -1055,7 +1068,12 @@ class NotifyController extends BaseController
             $me = $this->me();
             [$subject, $body] = Notify::buildNameday($me);
             $ok = $me->email !== '' && Notify::sendTest($me->email, $subject, $body, 'greeting');
-            $this->msg($ok ? 'Δοκιμαστικό ευχών εστάλη στο ' . $me->email . '.' : 'Η δοκιμαστική αποστολή απέτυχε — δείτε το Ιστορικό.', $ok ? 'message' : 'error');
+            if ($ok) {
+                // The English version too (clients with "Επικοινωνία στα αγγλικά").
+                [$subject, $body] = Notify::buildNameday((object) ((array) $me + ['lang' => 'en']));
+                Notify::sendTest($me->email, $subject, $body, 'greeting');
+            }
+            $this->msg($ok ? 'Δοκιμαστικό ευχών εστάλη στο ' . $me->email . ' (ελληνικά και αγγλικά).' : 'Η δοκιμαστική αποστολή απέτυχε — δείτε το Ιστορικό.', $ok ? 'message' : 'error');
         }
         if ($after === 'nameday_preview' || $after === 'nameday_test') {
             $this->go('section=greetsettings&preview=nameday#sp-nameday-template');
@@ -1124,26 +1142,31 @@ class NotifyController extends BaseController
         }
         $client = $this->me();
         $client->email = $to;
+        $client->lang = $this->input->post->getInt('lang_en', 0) ? 'en' : 'el';
         $service = (object) ['id' => 0, 'client_id' => 0, 'service_name' => 'Web Hosting', 'label' => 'example.gr', 'price' => 120,
             'duration_months' => 12, 'expiry_date' => Notify::addDays(Notify::today(), 14), 'status' => 'active'];
         $tpl = $this->input->post->getCmd('template');
         if ($tpl === 'group') {
             // One message for three services of the same client: expired, expiring today, upcoming.
             $demo = [
-                (object) ['id' => 0, 'service_name' => 'Ανανέωση Domain .gr', 'label' => 'example.gr', 'price' => 15, 'duration_months' => 24, 'expiry_date' => Notify::addDays(Notify::today(), -2), 'catalog_expired_text' => ''],
+                (object) ['id' => 0, 'service_name' => $client->lang === 'en' ? 'Domain renewal .gr' : 'Ανανέωση Domain .gr', 'label' => 'example.gr', 'price' => 15, 'duration_months' => 24, 'expiry_date' => Notify::addDays(Notify::today(), -2), 'catalog_expired_text' => ''],
                 (object) ['id' => 0, 'service_name' => 'Web Hosting', 'label' => 'example.gr', 'price' => 120, 'duration_months' => 12, 'expiry_date' => Notify::today(), 'catalog_expired_text' => ''],
                 (object) ['id' => 0, 'service_name' => 'SSL Certificate', 'label' => 'example.gr', 'price' => 40, 'duration_months' => 12, 'expiry_date' => Notify::addDays(Notify::today(), 3), 'catalog_expired_text' => ''],
             ];
             [$subject, $body] = Notify::buildRenewal($demo, $client);
         } elseif ($tpl === 'report') {
             $service->service_name = 'Maintenance';
-            $report = (object) ['period' => 'Δοκιμή', 'summary' => 'Έγινε πλήρες backup, έλεγχος ασφαλείας και ενημέρωση όλων των στοιχείων.',
+            $report = (object) ['period' => $client->lang === 'en' ? 'Test' : 'Δοκιμή', 'summary' => $client->lang === 'en' ? 'Full backup, security check and update of all components.' : 'Έγινε πλήρες backup, έλεγχος ασφαλείας και ενημέρωση όλων των στοιχείων.',
                 'items' => "Joomla | Core | 6.2.0 | 6.2.1\nExtension | Dashboard | 1.11.2 | 1.12.0"];
             [$subject, $body] = Notify::buildReport($report, $service, $client);
+        } elseif ($tpl === 'invoice') {
+            $inv = (object) ['id' => 0, 'email' => $to, 'name' => $client->name, 'invoice_number' => 'A-1024', 'invoice_date' => Notify::addDays(Notify::today(), -20),
+                'amount' => 248, 'sends' => 0, 'lang' => $client->lang];
+            [$subject, $body] = Notify::buildInvoiceReminder($inv);
         } else {
             [$subject, $body] = Notify::buildRenewal($service, $client);
         }
-        $ok = Notify::sendTest($to, $subject, $body);
+        $ok = Notify::sendTest($to, $subject, $body, $tpl === 'invoice' ? 'invoice' : '');
         $this->msg($ok ? 'Το δοκιμαστικό εστάλη στο ' . $to . '.' : 'Η αποστολή απέτυχε — δείτε το Ιστορικό για το σφάλμα.', $ok ? 'message' : 'error');
         $this->go('section=settings');
     }

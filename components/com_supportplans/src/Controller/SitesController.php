@@ -341,6 +341,16 @@ class SitesController extends BaseController
         $this->go('section=sites&id=' . $site);
     }
 
+    /** Site page: the versions of the site = the latest recorded update of each item. */
+    public function syncVersions(): void
+    {
+        $this->guard();
+        $site = $this->input->post->getInt('id', 0);
+        $n = $site ? Sites::syncVersions([$site], true) : 0;
+        $this->msg($n ? $n . ($n === 1 ? ' έκδοση διορθώθηκε' : ' εκδόσεις διορθώθηκαν') . ' σύμφωνα με το ιστορικό.' : 'Δεν χρειάστηκε αλλαγή.');
+        $this->go('section=sites&id=' . $site);
+    }
+
     /** Removes duplicate updates already recorded. */
     public function dedupe(): void
     {
@@ -464,7 +474,7 @@ class SitesController extends BaseController
         $p = Sites::pendingByClient()[$sid] ?? null;
         $me = $this->me();
         if ($p && $p['client'] && $me->email !== '') {
-            [$subject, $body] = Sites::buildMessage($p['groups'], (object) (['id' => 0] + (array) $p['client']), Sites::periodLabel($p['from'], $p['to']));
+            [$subject, $body] = Sites::buildMessage($p['groups'], (object) (['id' => 0] + (array) $p['client']), Sites::periodFor($p['client'], $p['from'], $p['to']));
             $ok = Notify::sendTest($me->email, $subject, $body, 'maintenance');
             $this->msg($ok ? 'Δοκιμαστικό εστάλη στο ' . $me->email . '.' : 'Η δοκιμαστική αποστολή απέτυχε — δείτε το Ιστορικό.', $ok ? 'message' : 'error');
         }
@@ -488,7 +498,7 @@ class SitesController extends BaseController
             'notify_sitedigest_day2' => max(1, min(31, $this->input->post->getInt('notify_sitedigest_day2', 15))),
             'notify_sitedigest_weekday' => max(1, min(7, $this->input->post->getInt('notify_sitedigest_weekday', 1))),
             'notify_siteupdate_body' => $text((string) $this->input->post->get('notify_siteupdate_body', '', 'raw')),
-        ];
+        ] + Notify::englishValues(['notify_siteupdate_subject', 'notify_siteupdate_body']);
         foreach ($values as $k => $v) {
             OfferHelper::saveParam($k, $v);
         }

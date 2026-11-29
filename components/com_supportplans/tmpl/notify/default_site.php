@@ -43,6 +43,23 @@ $clientId = $s ? (int) $s->client_id : Factory::getApplication()->input->getInt(
 <?php if ($s): ?>
 <div class="sp-card">
   <h2>Ιστορικό ενημερώσεων</h2>
+  <?php
+  // Versions that differ from the latest recorded update of the item.
+  $last = [];
+  foreach ($this->history as $h) {
+      $k = mb_strtolower(trim($h->name));
+      if (!isset($last[$k]) || strcmp(($h->created ?? '') . sprintf('%012d', $h->id ?? 0), $last[$k][0]) > 0) $last[$k] = [($h->created ?? '') . sprintf('%012d', $h->id ?? 0), (string) $h->new_version, $h->name];
+  }
+  $diff = [];
+  foreach (\Support\Component\Supportplans\Site\Helper\Sites::items((int) $s->id) as $it) {
+      $k = mb_strtolower(trim($it->name));
+      if (isset($last[$k]) && trim((string) $it->version) !== $last[$k][1]) $diff[] = [$it->name, (string) $it->version, $last[$k][1]];
+  }
+  ?>
+  <?php if ($diff): ?><div class="sp-n-warning"><b>Διαφορά με το ιστορικό:</b>
+   <?php foreach ($diff as [$dn, $dv, $dh]): ?><br><?php echo $e($dn); ?>: στο site <b><?php echo $e($dv); ?></b>, τελευταία καταγραφή <b><?php echo $e($dh); ?></b><?php endforeach; ?>
+   <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.syncVersions', false)); ?>" style="margin-top:8px"><input type="hidden" name="id" value="<?php echo (int) $s->id; ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-sm btn-outline-primary">Ορισμός εκδόσεων από το ιστορικό</button></form>
+  </div><?php endif; ?>
   <?php if (!$this->history): ?><p class="text-muted">Δεν έχουν καταγραφεί ενημερώσεις ακόμα.</p><?php else: ?>
   <div class="table-responsive"><table class="table sp-offer-table">
    <thead><tr><th>Ημερομηνία</th><th>Στοιχείο</th><th>Από</th><th>Σε</th><th>Σύνοψη</th><th></th></tr></thead>

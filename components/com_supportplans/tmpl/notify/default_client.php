@@ -57,6 +57,7 @@ $activeCount = $c ? count(array_filter($this->services, static fn($s) => $s->sta
    <label>Εταιρεία<input name="company" value="<?php echo $e($v('company')); ?>"></label>
    <label>Email *<input type="email" name="email" required value="<?php echo $e($v('email')); ?>"></label>
    <label>Κατάσταση<?php echo NotifyUi::select('status', Notify::CLIENT_STATUSES, $v('status', 'active')); ?></label>
+   <div class="sp-wide sp-check-row"><label class="sp-check"><input type="checkbox" name="lang_en" value="1"<?php echo $v('lang') === 'en' ? ' checked' : ''; ?>> 🇬🇧 Επικοινωνία στα αγγλικά</label><small class="sp-n-help">Οι υπενθυμίσεις ανανέωσης και πληρωμής, οι αναφορές, οι ενημερώσεις sites και οι ευχές στέλνονται στα αγγλικά (τα αγγλικά κείμενα ορίζονται στις ρυθμίσεις, στις ενότητες «English»). Στις αποστολές (καμπάνιες) στέλνεται το αγγλικό κείμενο, αν έχει συμπληρωθεί. Γράψτε και την προσφώνηση στα αγγλικά, π.χ. Dear Mr Smith.</small></div>
    <label class="sp-wide">Προσφώνηση στα email<input name="salutation" maxlength="190" value="<?php echo $e($v('salutation')); ?>" placeholder="<?php echo $e(Notify::setting('notify_greeting')); ?> — π.χ. Αγαπητέ κύριε Δημητρίου"><small class="sp-n-help">Χωρίς κόμμα. Αν μείνει κενό, χρησιμοποιείται η γενική προσφώνηση των ρυθμίσεων email.</small></label>
    <?php $nd = (string) $v('nameday'); $ndMov = isset(Notify::MOVABLE_NAMEDAYS[$nd]) ? $nd : ''; [$ndM, $ndD] = preg_match('/^(\d{2})-(\d{2})$/', $nd, $ndm) ? [(int) $ndm[1], (int) $ndm[2]] : [0, 0]; ?>
    <div class="sp-wide sp-field sp-n-nameday">

@@ -114,8 +114,114 @@ final class Notify
         'notify_nameday_body' => ["{greeting},\n\nμε την ευκαιρία της ονομαστικής σας εορτής, σας ευχόμαστε **χρόνια πολλά**, με υγεία, χαρά και κάθε επιτυχία!\n\nΜε εκτίμηση,\n{company}"],
     ];
 
+    /* ================================================================ language (v1.39.0) */
+
+    /** Language of the message being built: 'el' or 'en' (clients with "Επικοινωνία στα αγγλικά"). */
+    private static string $lang = 'el';
+
+    /** English texts of the settings ("<key>_en" in the parameters, else these). */
+    public const DEFAULTS_EN = [
+        'notify_greeting' => 'Dear client',
+        'notify_paid_notice' => 'If this service has already been paid, please disregard this message.',
+        'notify_paid_notice_multi' => 'If these services have already been paid, please disregard this message.',
+        'notify_paid_notice_after' => 'If you have already made the payment, please contact us.',
+        'notify_renewal_subject' => 'Renewal reminder: {services}',
+        'notify_subject_today' => 'Expires today: {services}',
+        'notify_subject_after' => 'Expired: {services} – renewal required',
+        'notify_intro_single' => 'We would like to inform you that the service **{service_full}** {phrase}.',
+        'notify_intro_multi' => 'We would like to inform you about the expiry of the following services:',
+        'notify_phrase_before' => 'expires on **{date}**',
+        'notify_phrase_today' => 'expires **today, {date}**',
+        'notify_phrase_after' => 'expired on **{date}**',
+        'notify_expired_text' => 'The service **{service_full}** has expired. If it is not renewed promptly, it will be suspended, which will affect the operation of your project.',
+        'notify_renewal_body' => "{greeting},\n\n{services_status}\n\n{expired_notice}\n\n{price_table}\n\n{banks}\n\n{paid_notice}\n\nTo proceed with the renewal, simply reply to this email or contact us.\n\nKind regards,\n{company}",
+        'notify_report_subject' => 'Maintenance report {label} – {period}',
+        'notify_report_body' => "{greeting},\n\nPlease find below the maintenance report for **{label}** for the period **{period}**.\n\n{summary}\n\n{updates}\n\nShould you have any questions, we are at your disposal.\n\nKind regards,\n{company}",
+        'notify_invoice_subject' => 'Payment reminder: invoice {invoice_number}',
+        'notify_invoice_body' => "{greeting},\n\nThis is a friendly reminder that invoice **{invoice_number}** dated {invoice_date}, amounting to **{amount}**, has not been settled yet.\n\n{banks}\n\nIf you have already made the payment, please disregard this message or let us know so that we can record it.\n\nKind regards,\n{company}",
+        'notify_nameday_subject' => '🎉 Happy Name Day!',
+        'notify_nameday_body' => "{banner}\n\n{greeting},\n\nToday is your name day and we wanted to be among the first to wish you **many happy returns**! 🎂🥳\n\nWishing you health, joy and love, and every day full of beautiful moments and success! ✨\n\nWarm wishes,\n{company} 🎈",
+        'notify_siteupdate_subject' => 'Maintenance updates {site} · {period}',
+        'notify_siteupdate_body' => "{greeting},\n\nAs part of our maintenance service, the following updates were carried out {site_phrase} (period: **{period}**):\n\n{updates}\n\nThese updates improve the security, stability and compatibility of {site_of}. Should you have any questions, please do not hesitate to contact us.\n\nKind regards,\n{company}",
+    ];
+
+    /** Fixed texts of the messages: Greek => English. */
+    private const TR = [
+        'Διαγραφή από τις ενημερώσεις' => 'Unsubscribe from updates',
+        'Υπηρεσία' => 'Service',
+        'λήξη' => 'expires',
+        'Τύπος' => 'Type', 'Στοιχείο' => 'Item', 'Προηγούμενη έκδοση' => 'Previous version', 'Νέα έκδοση' => 'New version',
+        'Οικονομική σύνοψη' => 'Summary of charges', 'Αξία προ ΦΠΑ' => 'Net amount', 'ανανέωση' => 'renewal',
+        'Σύνολο προ ΦΠΑ' => 'Net total', 'Φ.Π.Α.' => 'VAT', 'Σύνολο' => 'Total',
+        'Τραπεζικοί λογαριασμοί' => 'Bank accounts',
+        ' και ' => ' and ',
+        'Κόστος ανανέωσης' => 'Renewal cost', 'σύνολο' => 'total',
+        'Ημερομηνία' => 'Date', 'Ενημέρωση' => 'Update', 'Plugins & επεκτάσεις' => 'Plugins & extensions', 'Πλατφόρμα - CMS: ' => 'Platform - CMS: ',
+        'ενημέρωση' => 'update', 'ενημερώσεις' => 'updates', 'ιστοσελίδες' => 'websites', 'σε' => 'on', 'ημερομηνίες' => 'dates',
+        'ιστοσελίδες με τις ίδιες ενημερώσεις' => 'websites with the same updates',
+        'Χρόνια Πολλά!' => 'Happy Name Day!', 'Χαρούμενη γιορτή, γεμάτη χαμόγελα! 🌟' => 'A joyful celebration full of smiles! 🌟',
+        '🌸 Υγεία' => '🌸 Health', '💛 Χαρά' => '💛 Joy', '❤️ Αγάπη' => '❤️ Love', '⭐ Επιτυχία' => '⭐ Success',
+    ];
+
+    /**
+     * Posted "<key>_en" fields of $keys => values to save; the default translation (or empty) is
+     * saved as '' so that it follows the defaults.
+     */
+    public static function englishValues(array $keys): array
+    {
+        $post = \Joomla\CMS\Factory::getApplication()->getInput()->post;
+        $out = [];
+        foreach ($keys as $key) {
+            if (!isset(self::DEFAULTS_EN[$key]) || !$post->exists($key . '_en')) continue;
+            $v = trim(str_replace(["\r\n", "\r"], "\n", (string) $post->get($key . '_en', '', 'raw')));
+            $v = mb_substr($v, 0, 20000);
+            $out[$key . '_en'] = $v === trim(self::DEFAULTS_EN[$key]) ? '' : $v;
+        }
+        return $out;
+    }
+
+    /** Sets the language from a client (lang 'en' = English) and returns the previous one. */
+    public static function useLang($client): string
+    {
+        $prev = self::$lang;
+        $l = is_object($client) ? (string) ($client->lang ?? 'el') : (string) $client;
+        self::$lang = $l === 'en' ? 'en' : 'el';
+        return $prev;
+    }
+
+    /** A service with the English name / text of the catalogue in English messages. */
+    public static function localized(object $s): object
+    {
+        if (self::$lang !== 'en') return $s;
+        $s = clone $s;
+        if (trim((string) ($s->service_name_en ?? '')) !== '') $s->service_name = $s->service_name_en;
+        $s->catalog_expired_text = (string) ($s->catalog_expired_text_en ?? '');
+        return $s;
+    }
+
+    public static function lang(): string
+    {
+        return self::$lang;
+    }
+
+    public static function en(): bool
+    {
+        return self::$lang === 'en';
+    }
+
+    /** A fixed text in the language of the message. */
+    public static function t(string $gr): string
+    {
+        return self::$lang === 'en' && isset(self::TR[$gr]) ? self::TR[$gr] : $gr;
+    }
+
     public static function setting(string $key)
     {
+        // English messages: the English version of the text ("<key>_en"), else its English default.
+        if (self::$lang === 'en' && isset(self::DEFAULTS_EN[$key])) {
+            $en = ComponentHelper::getParams('com_supportplans')->get($key . '_en', null);
+            return is_string($en) && trim($en) !== '' ? $en : self::DEFAULTS_EN[$key];
+        }
         $value = ComponentHelper::getParams('com_supportplans')->get($key, null);
         if (isset(self::OLD_DEFAULTS[$key]) && is_string($value) && in_array(str_replace("\r\n", "\n", trim($value)), self::OLD_DEFAULTS[$key], true)) {
             $value = '';
@@ -246,11 +352,17 @@ final class Notify
 
     public static function money($value): string
     {
-        return $value === null || $value === '' ? '' : number_format((float) $value, 2, ',', '.') . ' €';
+        if ($value === null || $value === '') return '';
+        return self::$lang === 'en' ? '€' . number_format((float) $value, 2, '.', ',') : number_format((float) $value, 2, ',', '.') . ' €';
     }
 
     public static function durationLabel(int $months): string
     {
+        if (self::$lang === 'en') {
+            if ($months === 12) return '1 year';
+            if ($months > 12 && $months % 12 === 0) return ($months / 12) . ' years';
+            return $months === 1 ? '1 month' : $months . ' months';
+        }
         if ($months === 12) return '1 έτος';
         if ($months > 12 && $months % 12 === 0) return ($months / 12) . ' έτη';
         return $months === 1 ? '1 μήνας' : $months . ' μήνες';
@@ -258,6 +370,13 @@ final class Notify
 
     public static function expiryPhrase(int $days): string
     {
+        if (self::$lang === 'en') {
+            if ($days > 1) return 'expires in ' . $days . ' days';
+            if ($days === 1) return 'expires tomorrow';
+            if ($days === 0) return 'expires today';
+            if ($days === -1) return 'expired yesterday';
+            return 'expired ' . abs($days) . ' days ago';
+        }
         if ($days > 1) return 'λήγει σε ' . $days . ' ημέρες';
         if ($days === 1) return 'λήγει αύριο';
         if ($days === 0) return 'λήγει σήμερα';
@@ -331,7 +450,7 @@ final class Notify
     {
         $db = self::db();
         return $db->getQuery(true)
-            ->select('s.*, k.name AS service_name, k.reminder_days AS catalog_reminder_days, k.expired_text AS catalog_expired_text, c.name AS client_name, c.company AS client_company, c.email AS client_email, c.status AS client_status, c.salutation AS client_salutation')
+            ->select('s.*, k.name AS service_name, k.reminder_days AS catalog_reminder_days, k.expired_text AS catalog_expired_text, k.name_en AS service_name_en, k.expired_text_en AS catalog_expired_text_en, c.name AS client_name, c.company AS client_company, c.email AS client_email, c.status AS client_status, c.salutation AS client_salutation')
             // Last "Πληρώθηκε" of the service, so the lists can show that the expiry was moved by a payment.
             ->select('(SELECT r.paid_on FROM ' . $db->quoteName(self::T_RENEWALS) . ' r WHERE r.service_id=s.id ORDER BY r.id DESC LIMIT 1) AS last_paid_on')
             ->select('(SELECT r.old_expiry FROM ' . $db->quoteName(self::T_RENEWALS) . ' r WHERE r.service_id=s.id ORDER BY r.id DESC LIMIT 1) AS last_old_expiry')
@@ -870,7 +989,7 @@ final class Notify
             'price_vat'     => $price !== '' ? self::money(self::withVat((float) $s->price)) : '',
             'vat_rate'      => self::vatLabel(),
             'duration'      => $duration,
-            'price_line'    => $price !== '' ? 'Κόστος ανανέωσης: ' . $price . ' + ΦΠΑ ' . self::vatLabel() . ' (σύνολο ' . self::money(self::withVat((float) $s->price)) . ') / ' . $duration . '.' : '',
+            'price_line'    => $price !== '' ? self::t('Κόστος ανανέωσης') . ': ' . $price . ' + ' . self::t('Φ.Π.Α.') . ' ' . self::vatLabel() . ' (' . self::t('σύνολο') . ' ' . self::money(self::withVat((float) $s->price)) . ') / ' . $duration . '.' : '',
             'service_full'  => self::serviceFull($s),
         ];
     }
@@ -892,7 +1011,7 @@ final class Notify
 
     public static function serviceFull(object $s): string
     {
-        $name = trim((string) ($s->service_name ?? '')) ?: 'Υπηρεσία';
+        $name = trim((string) ($s->service_name ?? '')) ?: self::t('Υπηρεσία');
         $label = trim((string) ($s->label ?? ''));
         return $label !== '' ? $name . ' (' . $label . ')' : $name;
     }
@@ -944,14 +1063,14 @@ final class Notify
         if ($clientId < 1) {
             return '';
         }
-        $rows = self::services(['client_id' => $clientId, 'status' => 'active']);
+        $rows = array_map([self::class, 'localized'], self::services(['client_id' => $clientId, 'status' => 'active']));
         if (!$rows) {
             return '';
         }
         $html = '<ul>';
         foreach ($rows as $s) {
-            $html .= '<li><strong>' . self::e($s->service_name ?: 'Υπηρεσία') . '</strong>' . ($s->label !== '' ? ' – ' . self::e($s->label) : '')
-                . ($s->expiry_date ? ' (λήξη ' . self::e(self::dateGr($s->expiry_date)) . ')' : '') . '</li>';
+            $html .= '<li><strong>' . self::e($s->service_name ?: self::t('Υπηρεσία')) . '</strong>' . ($s->label !== '' ? ' – ' . self::e($s->label) : '')
+                . ($s->expiry_date ? ' (' . self::t('λήξη') . ' ' . self::e(self::dateGr($s->expiry_date)) . ')' : '') . '</li>';
         }
         return $html . '</ul>';
     }
@@ -979,7 +1098,7 @@ final class Notify
         $th = 'style="text-align:left;padding:8px;border-bottom:2px solid ' . $accent . ';font-size:13px;"';
         $td = 'style="padding:8px;border-bottom:1px solid #e5e7eb;font-size:13px;vertical-align:top;"';
         $html = '<table class="sp-n-data" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:16px 0;">'
-            . "<tr><th $th>Τύπος</th><th $th>Στοιχείο</th><th $th>Προηγούμενη έκδοση</th><th $th>Νέα έκδοση</th></tr>";
+            . "<tr><th $th>" . self::t('Τύπος') . "</th><th $th>" . self::t('Στοιχείο') . "</th><th $th>" . self::t('Προηγούμενη έκδοση') . "</th><th $th>" . self::t('Νέα έκδοση') . '</th></tr>';
         foreach ($items as $i) {
             $html .= "<tr><td $td>" . self::e($i[0]) . "</td><td $td><strong>" . self::e($i[1]) . "</strong></td><td $td>" . self::e($i[2]) . "</td><td $td>" . self::e($i[3]) . '</td></tr>';
         }
@@ -1192,7 +1311,7 @@ final class Notify
         }
         $footerHtml = nl2br(self::e($footer));
         if ($unsubscribeUrl !== '') {
-            $footerHtml .= '<br><br><a href="' . self::e($unsubscribeUrl) . '" style="color:#6b7280;">Διαγραφή από τις ενημερώσεις</a>';
+            $footerHtml .= '<br><br><a href="' . self::e($unsubscribeUrl) . '" style="color:#6b7280;">' . self::t('Διαγραφή από τις ενημερώσεις') . '</a>';
         }
         $webFont = $font['css'] !== ''
             // Not for Outlook for Windows: it cannot load web fonts and would fall back to Times.
@@ -1263,7 +1382,17 @@ final class Notify
      */
     public static function buildRenewal($services, object $client): array
     {
-        $services = array_values(is_array($services) ? $services : [$services]);
+        $prev = self::useLang($client);
+        try {
+            return self::buildRenewalIn($services, $client);
+        } finally {
+            self::useLang($prev);
+        }
+    }
+
+    private static function buildRenewalIn($services, object $client): array
+    {
+        $services = array_map([self::class, 'localized'], array_values(is_array($services) ? $services : [$services]));
         usort($services, static fn($a, $b) => strcmp((string) $a->expiry_date, (string) $b->expiry_date) ?: ((int) $a->id <=> (int) $b->id));
         $first = $services[0];
         $states = array_map(static fn($x) => self::state(self::daysUntil($x->expiry_date)), $services);
@@ -1358,18 +1487,18 @@ final class Notify
         }
         $c = self::cardStyles();
         $html = '<table class="sp-n-data" cellpadding="0" cellspacing="0" ' . $c['table'] . '>'
-            . '<tr><td ' . $c['title'] . '>Οικονομική σύνοψη</td><td ' . str_replace('text-align:left;', 'text-align:right;white-space:nowrap;', $c['title']) . '>Αξία προ ΦΠΑ</td></tr>';
+            . '<tr><td ' . $c['title'] . '>' . self::t('Οικονομική σύνοψη') . '</td><td ' . str_replace('text-align:left;', 'text-align:right;white-space:nowrap;', $c['title']) . '>' . self::t('Αξία προ ΦΠΑ') . '</td></tr>';
         $net = 0.0;
         foreach ($priced as $x) {
             $n = round((float) $x->price, 2);
             $net += $n;
-            $html .= '<tr><td ' . $c['td'] . '><strong>' . self::e(self::serviceFull($x)) . '</strong><br><span ' . $c['small'] . '>λήξη ' . self::e(self::dateGr($x->expiry_date))
-                . ' · ανανέωση ' . self::e(self::durationLabel(max(1, (int) $x->duration_months))) . '</span></td><td ' . $c['tdr'] . '>' . self::e(self::money($n)) . '</td></tr>';
+            $html .= '<tr><td ' . $c['td'] . '><strong>' . self::e(self::serviceFull($x)) . '</strong><br><span ' . $c['small'] . '>' . self::t('λήξη') . ' ' . self::e(self::dateGr($x->expiry_date))
+                . ' · ' . self::t('ανανέωση') . ' ' . self::e(self::durationLabel(max(1, (int) $x->duration_months))) . '</span></td><td ' . $c['tdr'] . '>' . self::e(self::money($n)) . '</td></tr>';
         }
         $vat = round($net * self::vatRate() / 100, 2);
-        $html .= '<tr><td ' . $c['sum'] . '>Σύνολο προ ΦΠΑ</td><td ' . $c['sumr'] . '>' . self::e(self::money($net)) . '</td></tr>'
-            . '<tr><td ' . $c['sum'] . '>Φ.Π.Α. ' . self::e(self::vatLabel()) . '</td><td ' . $c['sumr'] . '>' . self::e(self::money($vat)) . '</td></tr>'
-            . '<tr><td ' . $c['total'] . '>Σύνολο</td><td ' . $c['totalr'] . '>' . self::e(self::money($net + $vat)) . '</td></tr>';
+        $html .= '<tr><td ' . $c['sum'] . '>' . self::t('Σύνολο προ ΦΠΑ') . '</td><td ' . $c['sumr'] . '>' . self::e(self::money($net)) . '</td></tr>'
+            . '<tr><td ' . $c['sum'] . '>' . self::t('Φ.Π.Α.') . ' ' . self::e(self::vatLabel()) . '</td><td ' . $c['sumr'] . '>' . self::e(self::money($vat)) . '</td></tr>'
+            . '<tr><td ' . $c['total'] . '>' . self::t('Σύνολο') . '</td><td ' . $c['totalr'] . '>' . self::e(self::money($net + $vat)) . '</td></tr>';
         return $html . '</table>';
     }
 
@@ -1387,7 +1516,7 @@ final class Notify
         $c = self::cardStyles();
         $cell = 'padding:7px 10px;font-size:13px;line-height:18px;mso-line-height-rule:exactly;border-top:1px solid #eef0f4;text-align:left;vertical-align:top;';
         $html = '<table class="sp-n-data sp-n-bank" cellpadding="0" cellspacing="0" ' . $c['table'] . '>'
-            . '<tr><td colspan="3" ' . $c['title'] . '>Τραπεζικοί λογαριασμοί</td></tr>';
+            . '<tr><td colspan="3" ' . $c['title'] . '>' . self::t('Τραπεζικοί λογαριασμοί') . '</td></tr>';
         foreach ($banks as $b) {
             $html .= '<tr>'
                 . '<td class="sp-n-bank-name" style="' . $cell . 'font-weight:700;">' . self::e(OfferHelper::upperGr((string) $b['name'])) . '</td>'
@@ -1421,13 +1550,14 @@ final class Notify
         $byText = [];
         foreach ($services as $x) {
             if (self::state(self::daysUntil($x->expiry_date)) !== 'after') continue;
+            // English messages: the English text of the catalogue (localized()), else the general English one.
             $text = trim((string) ($x->catalog_expired_text ?? '')) ?: (string) self::setting('notify_expired_text');
             $byText[$text][] = $x;
         }
         $html = '';
         foreach ($byText as $text => $list) {
             $names = array_map([self::class, 'serviceFull'], $list);
-            $joined = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' και ' . end($names) : $names[0];
+            $joined = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . self::t(' και ') . end($names) : $names[0];
             $labels = array_values(array_unique(array_filter(array_map(static fn($x) => (string) $x->label, $list))));
             $html .= OfferHelper::render($text, ['service_full' => $joined, 'service' => implode(', ', array_map(static fn($x) => (string) $x->service_name, $list)),
                 'label' => implode(', ', $labels), 'date' => self::dateGr($list[0]->expiry_date), 'company' => self::brandName()]);
@@ -1437,6 +1567,17 @@ final class Notify
 
     public static function buildReport(object $report, object $service, object $client): array
     {
+        $prev = self::useLang($client);
+        try {
+            return self::buildReportIn($report, $service, $client);
+        } finally {
+            self::useLang($prev);
+        }
+    }
+
+    private static function buildReportIn(object $report, object $service, object $client): array
+    {
+        $service = self::localized($service);
         $vars = self::clientVars($client) + self::serviceVars($service) + ['period' => (string) $report->period];
         $blocks = [
             'summary' => OfferHelper::render((string) $report->summary, $vars),
@@ -1450,6 +1591,24 @@ final class Notify
 
     /** [subject, html, unsubscribe url]; $client->id 0 = preview with the admin's details. */
     public static function buildCampaign(object $campaign, object $client): array
+    {
+        $prev = self::useLang($client);
+        try {
+            // English clients: the English version of the campaign when it has one.
+            if (self::en() && trim((string) ($campaign->subject_en ?? '')) !== '' && trim((string) ($campaign->body_en ?? '')) !== '') {
+                $campaign = clone $campaign;
+                $campaign->subject = $campaign->subject_en;
+                $campaign->body = $campaign->body_en;
+            } elseif (self::en()) {
+                self::useLang('el');
+            }
+            return self::buildCampaignIn($campaign, $client);
+        } finally {
+            self::useLang($prev);
+        }
+    }
+
+    private static function buildCampaignIn(object $campaign, object $client): array
     {
         $vars = self::clientVars($client);
         $unsub = (int) $client->id > 0 ? self::unsubscribeUrl($client) : self::siteRoot() . '#';
@@ -1604,6 +1763,16 @@ final class Notify
     /** [subject, html, unsubscribe url] of the name day wishes; $client->id 0 = preview. */
     public static function buildNameday(object $client): array
     {
+        $prev = self::useLang($client);
+        try {
+            return self::buildNamedayIn($client);
+        } finally {
+            self::useLang($prev);
+        }
+    }
+
+    private static function buildNamedayIn(object $client): array
+    {
         $vars = self::clientVars($client);
         $unsub = (int) $client->id > 0 ? self::unsubscribeUrl($client) : self::siteRoot() . '#';
         $html = self::renderText((string) self::setting('notify_nameday_body'), $vars, ['banner' => self::namedayBanner(), 'banks' => self::banksTable()]);
@@ -1641,10 +1810,10 @@ final class Notify
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-collapse:separate;">'
             . '<tr><td align="center" bgcolor="' . $bgMso . '" style="' . $bgCss . 'border-radius:16px;padding:26px 18px 24px;text-align:center;">'
             . '<div style="font-size:30px;line-height:40px;letter-spacing:4px;">🎈🎉🎂🎁🎊</div>'
-            . '<div style="font-family:' . $font . ';font-size:34px;line-height:42px;font-weight:bold;color:' . $fg . ';padding-top:6px;text-shadow:0 2px 6px rgba(0,0,0,.14);">Χρόνια Πολλά!</div>'
-            . '<div style="font-family:' . $font . ';font-size:16px;line-height:24px;color:' . $fg . ';padding-top:6px;">Χαρούμενη γιορτή, γεμάτη χαμόγελα! 🌟</div>'
+            . '<div style="font-family:' . $font . ';font-size:34px;line-height:42px;font-weight:bold;color:' . $fg . ';padding-top:6px;text-shadow:0 2px 6px rgba(0,0,0,.14);">' . self::t('Χρόνια Πολλά!') . '</div>'
+            . '<div style="font-family:' . $font . ';font-size:16px;line-height:24px;color:' . $fg . ';padding-top:6px;">' . self::t('Χαρούμενη γιορτή, γεμάτη χαμόγελα! 🌟') . '</div>'
             . '</td></tr><tr><td align="center" style="padding-top:12px;"><table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>'
-            . $pill('🌸 Υγεία', '#ffe4ef', '#be185d') . $pill('💛 Χαρά', '#fff4cc', '#a16207') . $pill('❤️ Αγάπη', '#fee2e2', '#b91c1c') . $pill('⭐ Επιτυχία', '#e0f2fe', '#1d4ed8')
+            . $pill(self::t('🌸 Υγεία'), '#ffe4ef', '#be185d') . $pill(self::t('💛 Χαρά'), '#fff4cc', '#a16207') . $pill(self::t('❤️ Αγάπη'), '#fee2e2', '#b91c1c') . $pill(self::t('⭐ Επιτυχία'), '#e0f2fe', '#1d4ed8')
             . '</tr></table></td></tr></table>';
     }
 
@@ -1679,7 +1848,24 @@ final class Notify
         if ($easterSend < $today) $easterSend = self::addDays(self::easter($y + 1), -3);
         $thanks = "\n\nΣας ευχαριστούμε για την εμπιστοσύνη και τη συνεργασία μας.";
         $sign = "\n\nΜε εκτίμηση,\n{company}";
-        return [
+        $thanksEn = "\n\nThank you for your trust and our cooperation.";
+        $signEn = "\n\nKind regards,\n{company}";
+        $xy = (int) substr($xmas, 0, 4) + 1;
+        // English versions (subject, text) for the clients with "Επικοινωνία στα αγγλικά".
+        $en = [
+            'christmas_newyear' => ['Merry Christmas & a Happy ' . $xy . '! 🎄', "{greeting},\n\nWe wish you a **Merry Christmas** and a happy and creative **" . $xy . "**, full of health, joy and success! 🎄✨" . $thanksEn . $signEn],
+            'christmas' => ['Merry Christmas! 🎄', "{greeting},\n\nWe wish you a **Merry Christmas**, full of love, warmth and beautiful moments with your loved ones! 🎄🎁" . $thanksEn . $signEn],
+            'newyear' => ['Happy ' . $newYear . '! 🥂', "{greeting},\n\nMay **" . $newYear . "** be a year full of health, optimism and success! 🥂🎆" . $thanksEn . $signEn],
+            'easter' => ['Happy Easter! 🕯️', "{greeting},\n\nWe wish you a **Happy Easter**, with health, love and joy for you and your loved ones! 🕯️🌷" . $thanksEn . $signEn],
+            'holidays' => ['Notice: {company} summer holidays ☀️', "{greeting},\n\nPlease note that due to the summer holidays our office will be closed from **[from date]** to **[to date]** inclusive.\n\nYour services (hosting, email, domains) operate as usual and are monitored for any emergencies. All other requests will be handled in order of priority as soon as we return.\n\nHave a wonderful summer! ☀️🌊" . $signEn],
+            'card' => ['Warm wishes from our team', "{greeting},\n\nWe wish you health, joy and every success!" . $thanksEn . $signEn],
+        ];
+        return self::campaignPresetsGr($xmas, $newYear, $newYearSend, $easterSend, $next, $thanks, $sign, $en);
+    }
+
+    private static function campaignPresetsGr(string $xmas, int $newYear, string $newYearSend, string $easterSend, callable $next, string $thanks, string $sign, array $en): array
+    {
+        $out = [
             'christmas_newyear' => ['🎄 Χριστούγεννα & Πρωτοχρονιά', 'Καλά Χριστούγεννα & ευτυχισμένο ' . ((int) substr($xmas, 0, 4) + 1) . '! 🎄',
                 "{greeting},\n\nσας ευχόμαστε ολόψυχα **Καλά Χριστούγεννα** και ένα ευτυχισμένο και δημιουργικό **" . ((int) substr($xmas, 0, 4) + 1) . "**, με υγεία, χαρά και κάθε επιτυχία! 🎄✨" . $thanks . $sign, $xmas],
             'christmas' => ['🎅 Χριστούγεννα', 'Καλά Χριστούγεννα! 🎄',
@@ -1693,12 +1879,17 @@ final class Notify
             'card' => ['💌 Ελεύθερη κάρτα', 'Θερμές ευχές από την ομάδα μας',
                 "{greeting},\n\nσας ευχόμαστε υγεία, χαρά και κάθε επιτυχία!" . $thanks . $sign, ''],
         ];
+        foreach ($out as $k => $p) {
+            $out[$k][4] = $en[$k][0] ?? '';
+            $out[$k][5] = $en[$k][1] ?? '';
+        }
+        return $out;
     }
 
     /** Text left from a preset that must be completed before sending ("[από ημερομηνία]"). */
     public static function unfilled(string $text): string
     {
-        return preg_match('/\[(από|έως) ημερομηνία\]/u', $text, $m) ? $m[0] : '';
+        return preg_match('/\[(από|έως) ημερομηνία\]|\[(from|to) date\]/u', $text, $m) ? $m[0] : '';
     }
 
 
@@ -2168,6 +2359,17 @@ final class Notify
     /** [subject, html] of a payment reminder. */
     public static function buildInvoiceReminder(object $inv): array
     {
+        // The language of the client of the invoice ($inv->lang: test messages).
+        $prev = self::useLang(isset($inv->lang) ? (string) $inv->lang : self::clientByEmail((string) $inv->email));
+        try {
+            return self::buildInvoiceReminderIn($inv);
+        } finally {
+            self::useLang($prev);
+        }
+    }
+
+    private static function buildInvoiceReminderIn(object $inv): array
+    {
         $client = self::clientByEmail((string) $inv->email);
         $base = $client ?: (object) ['name' => (string) $inv->name, 'company' => '', 'email' => (string) $inv->email, 'salutation' => ''];
         $days = $inv->invoice_date ? max(0, -(int) self::daysUntil($inv->invoice_date)) : 0;
@@ -2267,7 +2469,7 @@ final class Notify
 
     public static function sendTest(string $to, string $subject, string $body, string $senderType = ''): bool
     {
-        $id = self::queue(['kind' => 'test', 'to_email' => $to, 'subject' => '[ΔΟΚΙΜΗ] ' . $subject, 'body' => $body,
+        $id = self::queue(['kind' => 'test', 'to_email' => $to, 'subject' => (preg_match('/[\x{0370}-\x{03FF}]/u', $subject) ? '[ΔΟΚΙΜΗ] ' : '[TEST] ') . $subject, 'body' => $body,
             'ref' => $senderType !== '' ? 'test-' . $senderType . ':' . bin2hex(random_bytes(6)) : '']);
         return $id > 0 && self::sendNow($id);
     }
