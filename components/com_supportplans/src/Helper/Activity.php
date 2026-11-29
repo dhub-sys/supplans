@@ -57,7 +57,7 @@ final class Activity
         'settings.avatar' => 'Φωτογραφία χρήστη', 'settings.apply' => 'Αποθήκευση ρυθμίσεων', 'settings.save' => 'Αποθήκευση ρυθμίσεων', 'settings.cancel' => 'Κλείσιμο ρυθμίσεων',
         'share.create' => 'Δημιουργία συνδέσμου πελάτη', 'share.revoke' => 'Ακύρωση συνδέσμου πελάτη', 'share.send' => 'Αποστολή συνδέσμου πελάτη',
         'auth.authenticate' => 'Σύνδεση (κωδικός)', 'auth.logout' => 'Αποσύνδεση', 'otp.send' => 'Αποστολή κωδικού OTP', 'otp.verify' => 'Επιβεβαίωση OTP',
-        'sites.save' => 'Αποθήκευση site', 'sites.delete' => 'Διαγραφή site', 'sites.import' => 'Εισαγωγή sites από Excel', 'sites.export' => 'Εξαγωγή sites σε Excel',
+        'sites.save' => 'Αποθήκευση site', 'sites.assign' => 'Αντιστοίχιση sites σε πελάτες', 'sites.delete' => 'Διαγραφή site', 'sites.import' => 'Εισαγωγή sites από Excel', 'sites.export' => 'Εξαγωγή sites σε Excel',
         'sites.prepare' => 'Νέες ενημερώσεις: έλεγχος sites', 'sites.saveround' => 'Ενημερώσεις sites: εφαρμογή / αποστολή', 'sites.deleteround' => 'Διαγραφή πρόχειρων ενημερώσεων',
         'sites.savesettings' => 'Ρυθμίσεις συντήρησης sites', 'sites.digest' => 'Σύνοψη ενημερώσεων', 'sites.importupdates' => 'Εισαγωγή ιστορικού ενημερώσεων', 'sites.updatestemplate' => 'Πρότυπο ιστορικού ενημερώσεων', 'sites.digesttest' => 'Δοκιμή σύνοψης ενημερώσεων',
         'unsubscribe.run' => 'Διαγραφή από ενημερώσεις (σύνδεσμος email)',

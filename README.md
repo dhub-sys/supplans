@@ -981,3 +981,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.38.0
 - Ημερομηνία ενημέρωσης (και παλιά) στις Νέες ενημερώσεις (`update_rounds.update_date`)· εισαγωγή ιστορικού ενημερώσεων από Excel με ημερομηνίες (κενό Site = όλα τα sites με το στοιχείο).
+
+## v1.38.1
+- Εισαγωγή sites χωρίς email (αυτόματη σύνδεση με πελάτη από υπηρεσία ίδιου domain / κύριου domain), μαζική αντιστοίχιση «Χωρίς πελάτη», sites σε υποφάκελο ως ξεχωριστά.

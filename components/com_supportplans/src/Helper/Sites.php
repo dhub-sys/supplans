@@ -29,12 +29,20 @@ final class Sites
 
     /* ================================================================ values */
 
-    /** "https://www.Example.gr/" -> "www.example.gr" */
+    /**
+     * "https://www.Example.gr/" -> "www.example.gr". A site in a sub folder keeps it
+     * ("example.gr/2024/" -> "example.gr/2024"): it is another installation.
+     */
     public static function domain(string $v): string
     {
         $v = strtolower(trim($v));
-        $v = preg_replace('#^[a-z]+://#', '', $v);
-        return rtrim((string) preg_replace('#[/?\#].*$#', '', $v), '.');
+        $v = (string) preg_replace('#^[a-z]+://#', '', $v);
+        $v = (string) preg_replace('#[?\#].*$#', '', $v);
+        $v = (string) preg_replace('#/+#', '/', $v);
+        [$host, $path] = array_pad(explode('/', $v, 2), 2, '');
+        $host = rtrim($host, '.');
+        $path = trim($path, '/');
+        return $host . ($path !== '' ? '/' . $path : '');
     }
 
     public static function cmsKey(string $v): string
@@ -121,7 +129,8 @@ final class Sites
             $q->where("(s.domain LIKE $like OR c.name LIKE $like OR c.company LIKE $like OR c.email LIKE $like OR EXISTS (SELECT 1 FROM $i x WHERE x.site_id=s.id AND x.name LIKE $like))");
         }
         if (isset(self::CMS[$cms])) $q->where('s.cms=' . $db->quote($cms));
-        if ($clientId) $q->where('s.client_id=' . $clientId);
+        if ($clientId > 0) $q->where('s.client_id=' . $clientId);
+        if ($clientId === -1) $q->where('s.client_id=0');
         return $db->setQuery($q)->loadObjectList();
     }
 
@@ -816,7 +825,7 @@ final class Sites
      */
     public static function import(array $rows): array
     {
-        $r = ['sn' => 0, 'su' => 0, 'cn' => 0, 'items' => 0, 'errors' => []];
+        $r = ['sn' => 0, 'su' => 0, 'cn' => 0, 'items' => 0, 'auto' => 0, 'noclient' => 0, 'errors' => []];
         if (!$rows) {
             $r['errors'][] = 'Το αρχείο είναι κενό.';
             return $r;
@@ -862,9 +871,10 @@ final class Sites
                 }
                 $clientId = (int) $client->id;
             }
+            // No e-mail: the client with a service for this domain (hosting, domain…), if any.
             if (!$site && !$clientId) {
-                $r['errors'][] = 'Γραμμή ' . $line . ': νέο site χωρίς email πελάτη.';
-                continue;
+                $clientId = self::clientForDomain($domain);
+                if ($clientId) $r['auto']++;
             }
             $cms = self::cmsKey($get('cms'));
             $now = Notify::now();
@@ -873,6 +883,7 @@ final class Sites
                 $db->insertObject(self::T_SITES, $o, 'id');
                 $site = self::site((int) $o->id);
                 $r['sn']++;
+                if (!$clientId) $r['noclient']++;
                 $seen[$domain] = true;
             } elseif (!isset($seen[$domain])) {
                 $seen[$domain] = true;
@@ -895,6 +906,41 @@ final class Sites
             }
         }
         return $r;
+    }
+
+    /** Client with an active service whose domain / label is this domain (with or without www). */
+    public static function clientForDomain(string $domain): int
+    {
+        // The host of the site (a site in a sub folder belongs to the client of its domain).
+        $d = preg_replace('/^www\./', '', explode('/', self::domain($domain))[0]);
+        if ($d === '') return 0;
+        $db = self::db();
+        $q = $db->getQuery(true)->select('s.client_id')->from($db->quoteName(Notify::T_SERVICES, 's'))
+            ->join('INNER', $db->quoteName(Notify::T_CLIENTS, 'c') . ' ON c.id=s.client_id')
+            ->where('LOWER(TRIM(s.label)) IN (' . $db->quote($d) . ',' . $db->quote('www.' . $d) . ',' . $db->quote('https://' . $d) . ',' . $db->quote('https://www.' . $d) . ')')
+            ->order("(s.status='active') DESC, (c.status='active') DESC, s.id ASC");
+        $id = (int) $db->setQuery($q, 0, 1)->loadResult();
+        // A sub domain (edu-klinika.huanet.eu): the client of its main domain (huanet.eu).
+        $parts = explode('.', $d);
+        $keep = preg_match('/\.(com|net|org|gov|edu|co|ac)\.[a-z]{2}$/', $d) ? 3 : 2;
+        if (!$id && count($parts) > $keep) {
+            return self::clientForDomain(implode('.', array_slice($parts, -$keep)));
+        }
+        return $id;
+    }
+
+    /** Sites without a client get the client of their domain where one is found. Returns how many. */
+    public static function autoAssign(): int
+    {
+        $db = self::db();
+        $n = 0;
+        foreach ($db->setQuery($db->getQuery(true)->select('id, domain')->from($db->quoteName(self::T_SITES))->where('client_id=0'))->loadObjectList() as $s) {
+            if ($cid = self::clientForDomain((string) $s->domain)) {
+                $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_SITES))->set('client_id=' . $cid)->where('id=' . (int) $s->id))->execute();
+                $n++;
+            }
+        }
+        return $n;
     }
 
     /** Rows of the Excel export / template: one row per extension of every site. */

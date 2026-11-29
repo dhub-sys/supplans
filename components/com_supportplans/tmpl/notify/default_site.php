@@ -27,7 +27,7 @@ $clientId = $s ? (int) $s->client_id : Factory::getApplication()->input->getInt(
   <h2><?php echo $s ? $e($s->domain) : 'Νέο site'; ?></h2>
   <div class="sp-grid">
    <label>Site (domain) *<input name="domain" required value="<?php echo $e($s->domain ?? ''); ?>" placeholder="example.gr"></label>
-   <label>Πελάτης *<select name="client_id" required><option value="">— Επιλέξτε —</option><?php foreach ($this->clients as $c): ?><option value="<?php echo (int) $c->id; ?>"<?php echo (int) $c->id === $clientId ? ' selected' : ''; ?>><?php echo $e(Notify::clientLabel($c) . ' — ' . $c->email); ?></option><?php endforeach; ?></select></label>
+   <label>Πελάτης<select name="client_id"><option value="0">— Χωρίς πελάτη —</option><?php foreach ($this->clients as $c): ?><option value="<?php echo (int) $c->id; ?>"<?php echo (int) $c->id === $clientId ? ' selected' : ''; ?>><?php echo $e(Notify::clientLabel($c) . ' — ' . $c->email); ?></option><?php endforeach; ?></select></label>
    <label>CMS<?php echo NotifyUi::select('cms', Sites::CMS, $s->cms ?? 'joomla'); ?></label>
    <label>Έκδοση CMS<input name="cms_version" value="<?php echo $e($core->version ?? ''); ?>" placeholder="π.χ. 6.2.0"></label>
    <label>Κατάσταση<?php echo NotifyUi::select('status', Sites::STATUSES, $s->status ?? 'active'); ?></label>

@@ -317,3 +317,4 @@ html body .sp-saas-root .sp-n-svctable td:first-child{max-width:190px;overflow-w
 html body .sp-saas-root .sp-n-svctable td:nth-child(2){max-width:230px}
 html body .sp-saas-root .sp-n-act>div>a,html body .sp-saas-root .sp-n-act>div>button{font-weight:500!important;font-size:13.5px!important;color:#344054!important;line-height:1.3}html body .sp-saas-root .sp-n-act>div>button.is-danger{color:#d92d20!important}
 .sp-su-top .sp-su-date{padding:8px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px}
+.sp-assign{max-width:420px;padding:6px 9px;border:1px solid #d0d5dd;border-radius:8px;font-size:13.5px}

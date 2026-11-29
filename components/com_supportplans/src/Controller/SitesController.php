@@ -63,8 +63,9 @@ class SitesController extends BaseController
         $back = 'section=sites&' . ($id ? 'id=' . $id : 'mode=new');
         $domain = Sites::domain($this->str('domain'));
         $clientId = $this->input->post->getInt('client_id', 0);
-        if ($domain === '' || !$clientId || !Notify::client($clientId)) {
-            $this->msg('Συμπληρώστε site και πελάτη.', 'error');
+        if ($clientId && !Notify::client($clientId)) $clientId = 0;
+        if ($domain === '') {
+            $this->msg('Συμπληρώστε το site (domain).', 'error');
             $this->go($back);
             return;
         }
@@ -92,6 +93,28 @@ class SitesController extends BaseController
         Sites::replaceItems($id, Sites::parseItems((string) $this->input->post->getString('items', '')));
         $this->msg('Το site αποθηκεύτηκε.');
         $this->go('section=sites&id=' . $id);
+    }
+
+    /** Bulk assignment of clients to sites (site id => client id) and automatic matching by domain. */
+    public function assign(): void
+    {
+        $this->guard();
+        $db = $this->db();
+        if ($this->input->post->getCmd('do', '') === 'auto') {
+            $n = Sites::autoAssign();
+            $this->msg($n ? $n . ' sites συνδέθηκαν με τον πελάτη της υπηρεσίας τους (ίδιο domain).' : 'Δεν βρέθηκαν υπηρεσίες πελατών με τα domains αυτών των sites.', $n ? 'message' : 'warning');
+            $this->go('section=sites&client=none');
+            return;
+        }
+        $n = 0;
+        foreach ((array) $this->input->post->get('client', [], 'array') as $siteId => $clientId) {
+            $clientId = (int) $clientId;
+            if ($clientId <= 0 || !Notify::client($clientId)) continue;
+            $db->setQuery($db->getQuery(true)->update($db->quoteName(Sites::T_SITES))->set('client_id=' . $clientId)->where('id=' . (int) $siteId))->execute();
+            $n++;
+        }
+        $this->msg($n . ' sites αντιστοιχίστηκαν σε πελάτες.');
+        $this->go('section=sites&client=none');
     }
 
     public function delete(): void
@@ -125,7 +148,13 @@ class SitesController extends BaseController
             return;
         }
         $r = Sites::import($rows);
-        $this->msg(sprintf('Εισαγωγή: %d νέα sites, %d ενημερώθηκαν · %d εκδόσεις extensions · %d νέοι πελάτες.', $r['sn'], $r['su'], $r['items'], $r['cn']));
+        $this->msg(sprintf('Εισαγωγή: %d νέα sites, %d ενημερώθηκαν · %d εκδόσεις extensions · %d νέοι πελάτες.', $r['sn'], $r['su'], $r['items'], $r['cn'])
+            . ($r['auto'] ? ' ' . $r['auto'] . ' sites συνδέθηκαν αυτόματα με τον πελάτη της υπηρεσίας τους (ίδιο domain).' : ''));
+        if ($r['noclient']) {
+            $this->msg($r['noclient'] . ' sites δεν έχουν πελάτη (δεν υπήρχε email ούτε υπηρεσία με το ίδιο domain). Αντιστοιχίστε τα από «Χωρίς πελάτη».', 'warning');
+            $this->go('section=sites&client=none');
+            return;
+        }
         if ($r['errors']) {
             $this->msg('Γραμμές που δεν περάστηκαν:<br>' . implode('<br>', array_map(static fn($x) => htmlspecialchars($x, ENT_QUOTES, 'UTF-8'), array_slice($r['errors'], 0, 40)))
                 . (count($r['errors']) > 40 ? '<br>… και ' . (count($r['errors']) - 40) . ' ακόμα.' : ''), 'warning');

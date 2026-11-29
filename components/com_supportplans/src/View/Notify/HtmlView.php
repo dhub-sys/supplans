@@ -265,8 +265,9 @@ class HtmlView extends BaseHtmlView
 
             case 'sites':
                 if ($this->mode === 'list') {
-                    $this->filters = ['search' => trim($in->getString('q', '')), 'cms' => $in->getCmd('cms', '')];
-                    $this->rows = \Support\Component\Supportplans\Site\Helper\Sites::sites($this->filters['search'], $this->filters['cms']);
+                    $this->filters = ['search' => trim($in->getString('q', '')), 'cms' => $in->getCmd('cms', ''), 'client' => $in->getCmd('client', '')];
+                    $this->rows = \Support\Component\Supportplans\Site\Helper\Sites::sites($this->filters['search'], $this->filters['cms'], $this->filters['client'] === 'none' ? -1 : 0);
+                    if ($this->filters['client'] === 'none') $this->clients = Notify::clients();
                 } else {
                     $this->clients = Notify::clients();
                     $this->selected = $id ? \Support\Component\Supportplans\Site\Helper\Sites::site($id) : null;

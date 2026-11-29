@@ -9,6 +9,8 @@ use Support\Component\Supportplans\Site\Helper\Sites;
 $e = [NotifyUi::class, 'e'];
 $all = Sites::sites();
 $byCms = array_count_values(array_map(static fn($s) => $s->cms, $all));
+$noClient = count(array_filter($all, static fn($s) => !(int) $s->client_id));
+$assigning = ($this->filters['client'] ?? '') === 'none';
 ?>
 <section class="sp-dashboard-head">
   <div><span class="sp-eyebrow">Συντήρηση sites</span><h1>Sites</h1><p>Τα sites των πελατών με το CMS και τα extensions τους (plugins, themes, γλώσσες) και τις εκδόσεις τους. Μετά από κάθε μαζικό update, στο «Νέες ενημερώσεις» γράφετε τις νέες εκδόσεις. Κάθε πελάτης λαμβάνει σύνοψη με τις ενημερώσεις όλων των sites του, με τη συχνότητα που ορίζετε (π.χ. 1 ή 2 φορές τον μήνα).</p></div>
@@ -23,6 +25,23 @@ $byCms = array_count_values(array_map(static fn($s) => $s->cms, $all));
   <article><span>WordPress</span><strong><?php echo (int) ($byCms['wordpress'] ?? 0); ?></strong><small>sites</small></article>
   <article><span>Extensions</span><strong><?php echo array_sum(array_map(static fn($s) => (int) $s->items, $all)); ?></strong><small>εγκαταστάσεις σε όλα τα sites</small></article>
 </section>
+<?php if ($noClient && !$assigning): ?><div class="sp-su-info"><b><?php echo $noClient; ?></b> sites δεν έχουν πελάτη. <a href="<?php echo NotifyUi::url('section=sites&client=none'); ?>">Αντιστοίχιση σε πελάτες →</a></div><?php endif; ?>
+<?php if ($assigning): ?>
+<div class="sp-card">
+  <div class="sp-title-row"><h2>Sites χωρίς πελάτη (<?php echo count($this->rows); ?>)</h2><a class="btn btn-sm btn-outline-secondary" href="<?php echo NotifyUi::url('section=sites'); ?>">Όλα τα sites</a></div>
+  <p class="sp-n-help">Επιλέξτε τον πελάτη κάθε site και πατήστε «Αποθήκευση αντιστοιχίσεων». Το «Αυτόματα από τις υπηρεσίες» συνδέει όσα sites έχουν πελάτη με υπηρεσία στο ίδιο domain (π.χ. hosting abyss.gr). Χωρίς πελάτη, τα sites καταγράφουν κανονικά τις ενημερώσεις, αλλά δεν στέλνεται σύνοψη.</p>
+  <?php if ($this->rows): ?>
+  <div class="sp-n-actions"><?php echo NotifyUi::button('sites.assign', ['do' => 'auto'], '⚡ Αυτόματα από τις υπηρεσίες (ίδιο domain)', '', 'btn btn-outline-primary'); ?></div>
+  <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.assign', false)); ?>">
+   <div class="table-responsive"><table class="table sp-offer-table"><thead><tr><th>Site</th><th>CMS</th><th class="sp-center">Extensions</th><th>Πελάτης</th></tr></thead><tbody>
+   <?php foreach ($this->rows as $s): ?><tr><td><a href="<?php echo NotifyUi::url('section=sites&id=' . (int) $s->id); ?>"><strong><?php echo $e($s->domain); ?></strong></a></td><td><?php echo $e((Sites::CMS[$s->cms] ?? '') . ' ' . $s->cms_version); ?></td><td class="sp-center"><?php echo (int) $s->items; ?></td>
+    <td><select name="client[<?php echo (int) $s->id; ?>]" class="sp-assign"><option value="0">— Επιλέξτε —</option><?php foreach ($this->clients as $c): ?><option value="<?php echo (int) $c->id; ?>"><?php echo $e(Notify::clientLabel($c) . ' — ' . $c->email); ?></option><?php endforeach; ?></select></td></tr><?php endforeach; ?>
+   </tbody></table></div>
+   <?php echo HTMLHelper::_('form.token'); ?><div class="sp-n-actions"><button class="btn btn-primary">Αποθήκευση αντιστοιχίσεων</button></div>
+  </form>
+  <?php else: ?><p class="text-muted">Όλα τα sites έχουν πελάτη. 👍</p><?php endif; ?>
+</div>
+<?php else: ?>
 <div class="sp-card">
   <form class="sp-n-filters" method="get" action="<?php echo $e(NotifyUi::url('', false)); ?>">
     <input type="hidden" name="option" value="com_supportplans"><input type="hidden" name="view" value="notify"><input type="hidden" name="section" value="sites">
@@ -37,7 +56,7 @@ $byCms = array_count_values(array_map(static fn($s) => $s->cms, $all));
     <?php foreach ($this->rows as $s): ?>
       <tr<?php echo $s->status !== 'active' ? ' class="text-muted"' : ''; ?>>
         <td><a href="<?php echo NotifyUi::url('section=sites&id=' . (int) $s->id); ?>"><strong><?php echo $e($s->domain); ?></strong></a><?php if ($s->status !== 'active'): ?> <span class="sp-offer-status">Ανενεργό</span><?php endif; ?></td>
-        <td><?php if ($s->client_id): ?><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id); ?>"><?php echo $e(Notify::clientLabel($s, 'client_')); ?></a><?php else: ?>—<?php endif; ?></td>
+        <td><?php if ($s->client_id): ?><a href="<?php echo NotifyUi::url('section=clients&id=' . (int) $s->client_id); ?>"><?php echo $e(Notify::clientLabel($s, 'client_')); ?></a><?php else: ?><a class="sp-offer-status is-rejected" href="<?php echo NotifyUi::url('section=sites&client=none'); ?>">Χωρίς πελάτη</a><?php endif; ?></td>
         <td><span class="sp-cms is-<?php echo $e($s->cms); ?>"><?php echo $e(Sites::CMS[$s->cms] ?? $s->cms); ?></span> <?php echo $e((string) $s->cms_version); ?></td>
         <td class="sp-center"><?php echo (int) $s->items; ?></td>
         <td><?php echo $s->last_update ? $e(Notify::datetimeGr($s->last_update)) : '<span class="text-muted">—</span>'; ?></td>
@@ -48,9 +67,10 @@ $byCms = array_count_values(array_map(static fn($s) => $s->cms, $all));
     </tbody>
   </table></div>
 </div>
+<?php endif; ?>
 <div class="sp-card">
   <h2>Εισαγωγή / εξαγωγή Excel</h2>
-  <p class="sp-n-help">Μία γραμμή για κάθε extension κάθε site: <code>Email | Πελάτης | Site | CMS | Έκδοση CMS | Extension | Έκδοση</code>. Η εξαγωγή δίνει όλα τα sites σε αυτή τη μορφή (ή παράδειγμα, αν δεν υπάρχουν ακόμα): τη συμπληρώνετε ή τη διορθώνετε και την ανεβάζετε πάλι. Sites αναγνωρίζονται από το domain και πελάτες από το email. Αν το email δεν υπάρχει, δημιουργείται νέος πελάτης. Γράφετε τα ονόματα των extensions πάντα με τον ίδιο τρόπο (π.χ. «YOOtheme Pro»), ώστε να ενημερώνονται μαζικά.</p>
+  <p class="sp-n-help">Μία γραμμή για κάθε extension κάθε site: <code>Email | Πελάτης | Site | CMS | Έκδοση CMS | Extension | Έκδοση</code>. Η εξαγωγή δίνει όλα τα sites σε αυτή τη μορφή (ή παράδειγμα, αν δεν υπάρχουν ακόμα): τη συμπληρώνετε ή τη διορθώνετε και την ανεβάζετε πάλι. Sites αναγνωρίζονται από το domain και πελάτες από το email. Αν το email δεν υπάρχει στους πελάτες, δημιουργείται νέος πελάτης. <b>Το email είναι προαιρετικό</b>: χωρίς email, το site συνδέεται αυτόματα με τον πελάτη που έχει υπηρεσία στο ίδιο domain. Όσα sites δεν βρουν πελάτη, τα αντιστοιχίζετε μετά. Γράφετε τα ονόματα των extensions πάντα με τον ίδιο τρόπο (π.χ. «YOOtheme Pro»), ώστε να ενημερώνονται μαζικά.</p>
   <div class="sp-n-actions">
     <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.export', false)); ?>"><?php echo HTMLHelper::_('form.token'); ?><button class="btn btn-outline-secondary">⬇ Εξαγωγή / πρότυπο Excel</button></form>
     <form method="post" enctype="multipart/form-data" class="sp-n-filters" action="<?php echo $e(OfferHelper::url('task=sites.import', false)); ?>">
