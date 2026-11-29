@@ -984,3 +984,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.38.1
 - Εισαγωγή sites χωρίς email (αυτόματη σύνδεση με πελάτη από υπηρεσία ίδιου domain / κύριου domain), μαζική αντιστοίχιση «Χωρίς πελάτη», sites σε υποφάκελο ως ξεχωριστά.
+
+## v1.38.2
+- Έλεγχος λάθους αρχείου στις εισαγωγές sites / ιστορικού· κενή έκδοση δεν σβήνει υπάρχουσα· last_update από το ιστορικό.

@@ -148,6 +148,11 @@ class SitesController extends BaseController
             return;
         }
         $r = Sites::import($rows);
+        if (!$r['sn'] && !$r['su'] && $r['errors']) {
+            $this->msg(htmlspecialchars($r['errors'][0], ENT_QUOTES, 'UTF-8'), 'error');
+            $this->go('section=sites');
+            return;
+        }
         $this->msg(sprintf('Εισαγωγή: %d νέα sites, %d ενημερώθηκαν · %d εκδόσεις extensions · %d νέοι πελάτες.', $r['sn'], $r['su'], $r['items'], $r['cn'])
             . ($r['auto'] ? ' ' . $r['auto'] . ' sites συνδέθηκαν αυτόματα με τον πελάτη της υπηρεσίας τους (ίδιο domain).' : ''));
         if ($r['noclient']) {

@@ -142,6 +142,13 @@ final class Sites
             ->where('site_id=' . $siteId)->order('is_core DESC, name ASC'))->loadObjectList();
     }
 
+    public static function hasItem(int $siteId, string $name): bool
+    {
+        $db = self::db();
+        return (bool) $db->setQuery($db->getQuery(true)->select('id')->from($db->quoteName(self::T_ITEMS))
+            ->where('site_id=' . $siteId)->where('LOWER(name)=' . $db->quote(mb_strtolower(trim($name)))))->loadResult();
+    }
+
     /** Sets the version of one item of a site (adds it when missing). */
     public static function setItem(int $siteId, string $name, string $version, bool $core = false): void
     {
@@ -534,6 +541,7 @@ final class Sites
             return $r;
         }
         $headerLine = array_key_first($rows);
+        $headRow = (array) $rows[$headerLine];
         $cols = ['date' => ['ημερομηνια', 'date'], 'site' => ['site', 'domain', 'project'], 'item' => ['στοιχειο', 'extension', 'plugin', 'cms / extension', 'ονομα'],
             'old' => ['απο εκδοση', 'απο', 'παλια εκδοση', 'from'], 'new' => ['νεα εκδοση', 'σε', 'εκδοση', 'to', 'version']];
         $map = [];
@@ -542,6 +550,11 @@ final class Sites
             foreach ($cols as $k => $names) if (in_array($h, $names, true) && !isset($map[$k])) $map[$k] = $i;
         }
         unset($rows[$headerLine]);
+        $heads = array_map(static fn($h) => self::normaliseHeader((string) $h), $headRow);
+        if (in_array('cms', $heads, true) && !in_array('ημερομηνια', $heads, true)) {
+            $r['errors'][] = 'Αυτό είναι το αρχείο των sites (Site · CMS · Extension · Έκδοση). Εισάγεται από «Sites → Εισαγωγή», όχι εδώ.';
+            return $r;
+        }
         foreach (['date' => 'Ημερομηνία', 'item' => 'Στοιχείο', 'new' => 'Νέα έκδοση'] as $k => $label) {
             if (!isset($map[$k])) {
                 $r['errors'][] = 'Δεν βρέθηκε η στήλη «' . $label . '». Χρησιμοποιήστε το πρότυπο.';
@@ -602,6 +615,11 @@ final class Sites
             $entries[] = ['n' => $item, 'o' => $old, 'v' => $new];
         }
         $r['sites'] = count($touched);
+        // «Τελευταία ενημέρωση» of the sites: their latest recorded update.
+        if ($touched) {
+            $u = $db->quoteName(self::T_UPDATES);
+            $db->setQuery('UPDATE ' . $db->quoteName(self::T_SITES) . " s SET s.last_update=(SELECT MAX(created) FROM $u WHERE site_id=s.id) WHERE s.id IN (" . implode(',', array_keys($touched)) . ')')->execute();
+        }
         $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_ROUNDS))
             ->set(['sites=' . $r['sites'], 'entries=' . $db->quote(json_encode($entries, JSON_UNESCAPED_UNICODE))])->where('id=' . (int) $round->id))->execute();
         if (!$r['updates']) {
@@ -831,6 +849,7 @@ final class Sites
             return $r;
         }
         $headerLine = array_key_first($rows);
+        $headRow = (array) $rows[$headerLine];
         $map = [];
         foreach ($rows[$headerLine] as $i => $h) {
             $h = self::normaliseHeader((string) $h);
@@ -841,6 +860,12 @@ final class Sites
         unset($rows[$headerLine]);
         if (!isset($map['site'])) {
             $r['errors'][] = 'Γραμμή ' . $headerLine . ': δεν βρέθηκε η στήλη «Site». Χρησιμοποιήστε το πρότυπο Excel.';
+            return $r;
+        }
+        // The file of the update history (Ημερομηνία … Νέα έκδοση) belongs to «Ιστορικό ενημερώσεων».
+        $heads = array_map(static fn($h) => self::normaliseHeader((string) $h), $headRow);
+        if (in_array('ημερομηνια', $heads, true) && in_array('νεα εκδοση', $heads, true) && !isset($map['cms'])) {
+            $r['errors'][] = 'Αυτό είναι αρχείο ιστορικού ενημερώσεων (Ημερομηνία · Στοιχείο · Νέα έκδοση). Εισάγεται από «Ιστορικό ενημερώσεων → Εισαγωγή ενημερώσεων», όχι εδώ. Δεν άλλαξε τίποτα.';
             return $r;
         }
         $db = self::db();
@@ -901,7 +926,10 @@ final class Sites
                 self::setCore((int) $site->id, (string) $site->cms, $get('cms_ver'));
             }
             if ($get('item') !== '') {
-                self::setItem((int) $site->id, $get('item'), $get('version'));
+                // An empty version never erases a known one.
+                if ($get('version') !== '' || !self::hasItem((int) $site->id, $get('item'))) {
+                    self::setItem((int) $site->id, $get('item'), $get('version'));
+                }
                 $r['items']++;
             }
         }

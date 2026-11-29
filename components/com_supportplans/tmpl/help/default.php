@@ -317,6 +317,11 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.38.2</div><div><ul>
+   <li>Συντήρηση sites: κάθε εισαγωγή αναγνωρίζει αν της δόθηκε το λάθος αρχείο (ιστορικό ενημερώσεων στα Sites ή αρχείο sites στο Ιστορικό). Τότε δεν αλλάζει τίποτα και λέει πού εισάγεται.</li>
+   <li>Η εισαγωγή sites δεν σβήνει πλέον μια γνωστή έκδοση όταν η στήλη «Έκδοση» είναι κενή.</li>
+   <li>Η εισαγωγή ιστορικού συμπληρώνει την «Τελευταία ενημέρωση» των sites.</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.38.1</div><div><ul>
    <li>Εισαγωγή sites από Excel <b>χωρίς email</b>: κάθε site συνδέεται αυτόματα με τον πελάτη που έχει υπηρεσία στο ίδιο domain, και τα subdomains με τον πελάτη του κύριου domain (edu-klinika.huanet.eu → huanet.eu). Όσα δεν βρουν πελάτη περνούν «Χωρίς πελάτη».</li>
    <li>Νέα οθόνη <b>«Sites χωρίς πελάτη»</b>: μαζική αντιστοίχιση με ένα dropdown πελάτη ανά site, και κουμπί «Αυτόματα από τις υπηρεσίες».</li>
