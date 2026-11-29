@@ -564,6 +564,36 @@ final class Sites
         return $n;
     }
 
+    /**
+     * Updates not sent yet with an unknown previous version, grouped: [[name, new, count, guess], …].
+     * guess: the new version with its last number minus one (28.9 -> 28.8), '' when it ends in 0.
+     */
+    public static function missingPrevious(): array
+    {
+        $db = self::db();
+        $rows = $db->setQuery($db->getQuery(true)->select('MIN(name) AS name, new_version, COUNT(*) AS n')->from($db->quoteName(self::T_UPDATES))
+            ->where("old_version=''")->where('notified IS NULL')->where('notify=1')->group('LOWER(name), new_version')->order('MIN(name) ASC, new_version ASC'))->loadObjectList();
+        $out = [];
+        foreach ($rows as $r) {
+            $guess = '';
+            if (preg_match('/^(.*?)(\d+)$/', (string) $r->new_version, $m) && (int) $m[2] > 0) {
+                $guess = $m[1] . str_pad((string) ((int) $m[2] - 1), strlen($m[2]) > 1 && $m[2][0] === '0' ? strlen($m[2]) : 1, '0', STR_PAD_LEFT);
+            }
+            $out[] = [(string) $r->name, (string) $r->new_version, (int) $r->n, $guess];
+        }
+        return $out;
+    }
+
+    /** Sets the previous version of every not sent update of an item to a new version that has none. */
+    public static function fillPrevious(string $name, string $new, string $old): int
+    {
+        $db = self::db();
+        $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_UPDATES))->set('old_version=' . $db->quote(mb_substr(trim($old), 0, 50)))
+            ->where('LOWER(name)=' . $db->quote(mb_strtolower(trim($name))))->where('new_version=' . $db->quote(trim($new)))
+            ->where("old_version=''")->where('notified IS NULL'))->execute();
+        return (int) $db->getAffectedRows();
+    }
+
     /** UTC datetime of 12:00 local time of a day (a date without time). */
     public static function localNoonUtc(string $ymd): string
     {

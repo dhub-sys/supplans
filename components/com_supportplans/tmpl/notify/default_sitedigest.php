@@ -17,6 +17,23 @@ foreach ($this->rows as $c) foreach ($c['groups'] as $g) $total += count($g['upd
   <a class="sp-primary-action is-secondary" href="<?php echo NotifyUi::url('section=sitesettings'); ?>">✎ Κείμενο &amp; συχνότητα</a></div>
 </section>
 <div class="sp-su-info"><?php if ($when !== ''): ?>Αυτόματη αποστολή: <b><?php echo $e($when); ?><?php echo Notify::sendTimeLabel() !== '' ? ', ' . $e(Notify::sendTimeLabel()) : ''; ?></b>, με όσα καταγράφηκαν από την προηγούμενη σύνοψη. Μπορείτε να στείλετε και τώρα, χειροκίνητα, για όσους επιλέξετε.<?php else: ?>Η αυτόματη αποστολή είναι <b>απενεργοποιημένη</b> (Ρυθμίσεις → Συχνότητα). Στείλτε χειροκίνητα από εδώ.<?php endif; ?></div>
+<?php if ($this->items): $miss = array_sum(array_column($this->items, 2)); ?>
+<div class="sp-card sp-sd-missing">
+  <div class="sp-title-row"><h2>Λείπει η προηγούμενη έκδοση σε <?php echo $miss; ?> ενημερώσεις</h2><button type="button" class="btn btn-sm btn-outline-secondary" id="sp-sd-guess">Συμπλήρωση με προτάσεις</button></div>
+  <p class="sp-n-help">Στο μήνυμα εμφανίζονται με «—» στη στήλη «Προηγούμενη έκδοση». Γράψτε την έκδοση που είχαν τα sites πριν από κάθε update: περνάει σε όλα τα sites μαζί. Το «Συμπλήρωση με προτάσεις» βάζει τη νέα έκδοση μείον ένα (π.χ. 28.9 → 28.8). Ελέγξτε τες πριν την αποθήκευση. Όσα μείνουν κενά δεν αλλάζουν.</p>
+  <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.fillPrevious', false)); ?>">
+   <div class="table-responsive"><table class="table sp-offer-table"><thead><tr><th>Στοιχείο</th><th class="sp-center">Sites</th><th>Προηγούμενη έκδοση</th><th></th><th>Νέα έκδοση</th></tr></thead><tbody>
+   <?php foreach ($this->items as $i => [$name, $new, $cnt, $guess]): ?><tr>
+    <td><strong><?php echo $e($name); ?></strong><input type="hidden" name="prev[<?php echo $i; ?>][n]" value="<?php echo $e($name); ?>"><input type="hidden" name="prev[<?php echo $i; ?>][v]" value="<?php echo $e($new); ?>"></td>
+    <td class="sp-center"><?php echo (int) $cnt; ?></td>
+    <td><input name="prev[<?php echo $i; ?>][o]" class="sp-sd-prev" placeholder="<?php echo $e($guess !== '' ? 'π.χ. ' . $guess : 'έκδοση'); ?>" data-guess="<?php echo $e($guess); ?>" autocomplete="off"></td>
+    <td class="sp-center">→</td><td><strong class="text-success"><?php echo $e($new); ?></strong></td>
+   </tr><?php endforeach; ?></tbody></table></div>
+   <?php echo HTMLHelper::_('form.token'); ?><div class="sp-n-actions"><button class="btn btn-primary">Αποθήκευση προηγούμενων εκδόσεων</button></div>
+  </form>
+  <script>document.getElementById('sp-sd-guess').addEventListener('click',function(){document.querySelectorAll('.sp-sd-prev').forEach(function(i){if(!i.value&&i.getAttribute('data-guess'))i.value=i.getAttribute('data-guess');});});</script>
+</div>
+<?php endif; ?>
 <form method="post" action="<?php echo $e(OfferHelper::url('task=sites.digest', false)); ?>" id="sp-sd-form">
 <div class="sp-card">
   <div class="sp-title-row"><h2><?php echo count(array_filter(array_keys($this->rows))); ?> πελάτες · <?php echo $total; ?> ενημερώσεις σε αναμονή</h2>

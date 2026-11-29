@@ -315,6 +315,20 @@ class SitesController extends BaseController
         $this->go('section=rounds&id=' . $id);
     }
 
+    /** «Λείπει η προηγούμενη έκδοση»: previous versions for whole groups (item + new version). */
+    public function fillPrevious(): void
+    {
+        $this->guard();
+        $n = 0;
+        foreach ((array) $this->input->post->get('prev', [], 'array') as $row) {
+            $old = trim((string) ($row['o'] ?? ''));
+            if ($old === '' || trim((string) ($row['n'] ?? '')) === '') continue;
+            $n += Sites::fillPrevious((string) $row['n'], (string) ($row['v'] ?? ''), $old);
+        }
+        $this->msg($n ? 'Συμπληρώθηκε η προηγούμενη έκδοση σε ' . $n . ' ενημερώσεις.' : 'Δεν συμπληρώθηκε καμία προηγούμενη έκδοση.', $n ? 'message' : 'warning');
+        $this->go('section=sitedigest');
+    }
+
     /** Removes duplicate updates already recorded. */
     public function dedupe(): void
     {

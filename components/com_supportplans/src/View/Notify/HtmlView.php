@@ -305,6 +305,7 @@ class HtmlView extends BaseHtmlView
             case 'sitedigest':
                 $this->mode = 'list';
                 $this->rows = \Support\Component\Supportplans\Site\Helper\Sites::pendingByClient();
+                $this->items = \Support\Component\Supportplans\Site\Helper\Sites::missingPrevious();
                 $pv = $in->getInt('preview', 0);
                 if ($pv && isset($this->rows[$pv]) && $this->rows[$pv]['client']) {
                     $p = $this->rows[$pv];
