@@ -1002,3 +1002,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.38.7
 - Ιστορικό site: διαγραφή μίας ενημέρωσης (αν δεν έχει σταλεί) και κατάσταση σύνοψης.
+
+## v1.38.8
+- Σύνολο ενημερώσεων ανά λίστα πολλών sites (N × sites = σύνολο) και γενικό σύνολο μηνύματος.

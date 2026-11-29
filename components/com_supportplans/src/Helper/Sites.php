@@ -329,7 +329,7 @@ final class Sites
     }
 
     /** E-mail table of the updates: Ενημέρωση | Προηγούμενη έκδοση | Νέα έκδοση. */
-    public static function updatesTable(array $updates): string
+    public static function updatesTable(array $updates, int $sites = 1): string
     {
         if (!$updates) return '';
         $dated = isset($updates[0]['d']);
@@ -364,10 +364,15 @@ final class Sites
                 . '<td style="' . $cell . $sep . 'color:#667085;">' . $e(($u['o'] ?? '') !== '' ? $u['o'] : '—') . '</td>'
                 . '<td style="' . $cell . $sep . '"><strong style="color:#067647;">' . $e($u['v']) . '</strong></td></tr>';
         }
-        if ($dated && count($updates) > 1) {
+        if ($dated && (count($updates) > 1 || $sites > 1)) {
             $days = count(array_unique(array_column($updates, 'd')));
-            $html .= '<tr><td colspan="4" style="' . $cell . 'background:#f9fafb;color:#475467;font-size:13px;">Σύνολο: <strong>' . count($updates) . ' ενημερώσεις</strong>'
-                . ($days > 1 ? ' σε ' . $days . ' ημερομηνίες' : '') . '</td></tr>';
+            $n = count($updates);
+            // One list for several sites: the total is per site × sites.
+            $total = $sites > 1
+                ? $n . ' ' . ($n === 1 ? 'ενημέρωση' : 'ενημερώσεις') . ' × ' . $sites . ' ιστοσελίδες = <strong>' . ($n * $sites) . ' ενημερώσεις</strong>'
+                : '<strong>' . $n . ' ' . ($n === 1 ? 'ενημέρωση' : 'ενημερώσεις') . '</strong>';
+            $html .= '<tr><td colspan="' . $cols . '" style="' . $cell . 'background:#f9fafb;color:#475467;font-size:13px;">Σύνολο: ' . $total
+                . ($days > 1 ? ', σε ' . $days . ' ημερομηνίες' : '') . '</td></tr>';
         }
         return $html . '</table>';
     }
@@ -457,7 +462,13 @@ final class Sites
                 $html .= '<p style="margin:18px 0 0;font-family:' . $font . ';font-size:15px;line-height:22px;"><strong>🌐 ' . implode(', ', $names) . '</strong>'
                     . ($cms ? ' <span style="color:#667085;font-size:13px;">· ' . implode(' / ', $cms) . (count($m['sites']) > 1 ? ' · ' . count($m['sites']) . ' ιστοσελίδες με τις ίδιες ενημερώσεις' : '') . '</span>' : '') . '</p>';
             }
-            $html .= self::updatesTable($m['updates']);
+            $html .= self::updatesTable($m['updates'], count($m['sites']));
+        }
+        // Several sites: the grand total of the message.
+        $sites = array_sum(array_map(static fn($m) => count($m['sites']), $merged));
+        if ($sites > 1 && count($merged) > 1) {
+            $all = array_sum(array_map(static fn($m) => count($m['updates']) * count($m['sites']), $merged));
+            $html .= '<p style="margin:4px 0 16px;font-family:' . $font . ';font-size:15px;line-height:22px;">Συνολικά πραγματοποιήθηκαν <strong>' . $all . ' ενημερώσεις</strong> σε <strong>' . $sites . ' ιστοσελίδες</strong>.</p>';
         }
         return $html;
     }
