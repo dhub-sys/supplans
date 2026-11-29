@@ -675,3 +675,18 @@ html body .sp-saas-root .sp-sidebar .sp-side-link{min-height:40px!important}
 .sp-sb-collapsed .sp-sidebar .sp-side-heading::after{opacity:1}
 @media (max-width:900px){.sp-sidebar .sp-side-heading span{opacity:0}.sp-sidebar .sp-side-heading::after{opacity:1}}
 @media (max-width:620px){.sp-sidebar .sp-side-group{display:contents}.sp-sidebar .sp-side-heading{display:none}}
+/* v1.39.3 — sidebar: sections that open into sub menus */
+html body .sp-sidebar .sp-nav-tree{gap:3px!important}
+html body .sp-sidebar .sp-nav-grp{display:flex;flex-direction:column}
+html body .sp-sidebar .sp-nav-parent>span:last-child{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+html body .sp-sidebar .sp-nav-chev{flex:0 0 auto;width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(-45deg);opacity:.55;transition:transform .2s ease,opacity .2s ease;margin-right:3px}
+html body .sp-sidebar .sp-nav-grp.is-open .sp-nav-chev{transform:rotate(45deg);opacity:.9}
+html body .sp-sidebar .sp-nav-sub{display:none;flex-direction:column;gap:1px;margin:2px 0 6px 24px;padding-left:12px;border-left:1px solid rgba(203,216,245,.22)}
+html body .sp-sidebar .sp-nav-grp.is-open .sp-nav-sub{display:flex}
+html body .sp-saas-root .sp-sidebar .sp-nav-sub .sp-side-link.is-sub{min-height:34px!important;padding:0 10px!important;font-size:12.5px!important;font-weight:560!important;border-radius:9px!important}
+html body .sp-saas-root .sp-sidebar .sp-nav-sub .sp-side-link.is-sub.is-active{font-weight:700!important}
+html body .sp-saas-root .sp-sidebar .sp-nav-sub .sp-side-link.is-sub.is-active::before{left:-16px}
+html body .sp-saas-root .sp-sidebar .sp-nav-parent.is-parent-active{color:#fff!important}
+html.sp-sb-collapsed .sp-sidebar .sp-nav-sub,html.sp-sb-collapsed .sp-sidebar .sp-nav-chev{display:none!important}
+html.sp-sb-collapsed .sp-sidebar .sp-nav-parent.is-parent-active{background:rgba(255,255,255,.06)!important}
+@media (max-width:900px){html body .sp-sidebar .sp-nav-sub,html body .sp-sidebar .sp-nav-chev{display:none!important}html body .sp-sidebar .sp-nav-parent.is-parent-active{background:rgba(255,255,255,.06)!important}}

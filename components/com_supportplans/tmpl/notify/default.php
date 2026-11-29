@@ -40,7 +40,7 @@ $templates = [
 </header>
 <main class="sp-app"><div class="sp-wrap"><div class="sp-app-layout"><aside class="sp-sidebar">
   <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::head(); ?>
-  <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::nav($this->section === 'invoices' ? 'invoices' : (isset(HtmlView::GREET_SECTIONS[$this->section]) ? 'greetings' : (isset(HtmlView::SITE_SECTIONS[$this->section]) ? 'maintenance' : ($this->section === 'clients' ? 'clients' : 'notify')))); ?>
+  <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::nav('notify:' . $this->section); ?>
   <?php echo \Support\Component\Supportplans\Site\Helper\Sidebar::bottom(); ?>
 </aside>
 <section class="sp-workspace sp-offers-workspace">

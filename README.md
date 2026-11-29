@@ -1015,3 +1015,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.39.2
 - Sites: μαζική διόρθωση εκδόσεων που διαφέρουν από το ιστορικό ενημερώσεων.
+
+## v1.39.3
+- Μενού με ενότητες και υπομενού που ανοίγουν (accordion), νέα ιεράρχηση.

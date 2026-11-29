@@ -43,36 +43,82 @@ final class Sidebar
             'help' => ['Documentation', $icons['help']],
             'changelog' => ['Changelog', '<svg viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/><path d="M7 3.5 5 2M17 3.5 19 2"/></svg>'],
         ];
-        // The plans page belongs to Πακέτα; the changelog is a section of the help view.
-        if ($active === 'serviceplans') $active = 'plans';
-        $link = static function (string $view, string $label, string $icon, string $class) use ($itemid): string {
-            if ($view === 'changelog') $view = 'help&section=changelog';
-            if ($view === 'invoices') $view = 'notify&section=invoices';
-            if ($view === 'greetings') $view = 'notify&section=campaigns';
-            if ($view === 'maintenance') $view = 'notify&section=sites';
-            if ($view === 'clients') $view = 'notify&section=clients';
-            return '<a class="sp-side-link' . $class . '" href="' . Route::_('index.php?option=com_supportplans&view=' . $view . '&tmpl=component&spapp=1&Itemid=' . $itemid) . '">'
-                . '<span class="sp-side-icon">' . $icon . '</span><span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span></a>';
-        };
-        // Groups with a heading: fewer, clearer sections.
-        $groups = [
-            '' => ['overview'],
-            'Πελάτες' => ['clients', 'notify', 'invoices'],
-            'Έγγραφα' => ['documents', 'plans', 'offers', 'structures'],
-            'Συντήρηση & επικοινωνία' => ['maintenance', 'greetings'],
-            'Σύστημα' => ['settings', 'activity', 'help', 'changelog'],
+        $items['sites'] = $items['maintenance'];
+        $items['comms'] = $items['greetings'];
+        $items['system'] = $items['help'];
+        // Where each entry leads.
+        $url = static fn(string $q): string => Route::_('index.php?option=com_supportplans&' . $q . '&tmpl=component&spapp=1&Itemid=' . $itemid);
+        $n = static fn(string $section): string => 'view=notify&section=' . $section;
+        // Sections with their sub menus (v1.39.3): only the section of the current page is open.
+        $menu = [
+            'overview' => ['view=overview'],
+            'clients' => [$n('clients')],
+            'notify' => ['Ανανεώσεις & πληρωμές', [
+                'notify:overview' => ['Επισκόπηση ανανεώσεων', $n('overview')],
+                'notify:services' => ['Υπηρεσίες πελατών', $n('services')],
+                'invoices' => ['Υπενθυμίσεις πληρωμών', $n('invoices')],
+                'notify:catalog' => ['Κατάλογος υπηρεσιών', $n('catalog')],
+            ]],
+            'documents' => ['Έγγραφα', [
+                'documents' => ['Όλα τα έγγραφα', 'view=documents'],
+                'plans' => ['Πακέτα', 'view=documents&type=plan'],
+                'offers' => ['Προσφορές', 'view=documents&type=offer'],
+                'structures' => ['Προτάσεις δομής', 'view=documents&type=structure'],
+            ]],
+            'sites' => ['Συντήρηση sites', [
+                'notify:sites' => ['Sites', $n('sites')],
+                'notify:siteupdates' => ['Νέες ενημερώσεις', $n('siteupdates')],
+                'notify:sitedigest' => ['Σύνοψη πελατών', $n('sitedigest')],
+                'notify:rounds' => ['Ιστορικό ενημερώσεων', $n('rounds')],
+                'notify:reports' => ['Αναφορές maintenance', $n('reports')],
+            ]],
+            'comms' => ['Επικοινωνία', [
+                'notify:campaigns' => ['Αποστολές & ευχές', $n('campaigns')],
+                'notify:namedays' => ['Ονομαστικές εορτές', $n('namedays')],
+                'notify:log' => ['Ιστορικό email', $n('log')],
+            ]],
+            'settings' => ['Ρυθμίσεις', [
+                'settings' => ['Γενικές ρυθμίσεις', 'view=settings'],
+                'notify:settings' => ['Email & πρότυπα', $n('settings')],
+                'notify:greetsettings' => ['Ευχές', $n('greetsettings')],
+                'notify:sitesettings' => ['Συντήρηση sites', $n('sitesettings')],
+            ]],
+            'system' => ['Σύστημα & βοήθεια', [
+                'activity' => ['Ιστορικό ενεργειών', 'view=activity'],
+                'help' => ['Documentation', 'view=help'],
+                'changelog' => ['Changelog', 'view=help&section=changelog'],
+            ]],
         ];
-        $types = ['plans' => 'plan', 'offers' => 'offer', 'structures' => 'structure'];
-        $html = '<nav class="sp-side-nav">';
-        foreach ($groups as $title => $keys) {
-            $html .= '<div class="sp-side-group">' . ($title !== '' ? '<div class="sp-side-heading"><span>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</span></div>' : '');
-            foreach ($keys as $view) {
-                [$label, $icon] = $items[$view];
-                $target = isset($types[$view]) ? 'documents&type=' . $types[$view] : $view;
-                $html .= $link($target, $label, $icon, $view === $active ? ' is-active' : '');
+        // The plans page belongs to Πακέτα; old keys of the notify view.
+        $active = ['serviceplans' => 'plans', 'clients' => 'clients', 'notify' => 'notify:overview', 'greetings' => 'notify:campaigns', 'maintenance' => 'notify:sites'][$active] ?? $active;
+        if ($active === 'notify:clients') $active = 'clients';
+        if ($active === 'notify:invoices') $active = 'invoices';
+        $e = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $html = '<nav class="sp-side-nav sp-nav-tree">';
+        foreach ($menu as $key => $entry) {
+            [$label, $icon] = $items[$key];
+            if (!is_array($entry[1] ?? null)) {
+                $html .= '<a class="sp-side-link' . ($key === $active ? ' is-active' : '') . '" href="' . $e($url($entry[0])) . '"><span class="sp-side-icon">' . $icon . '</span><span>' . $e($label) . '</span></a>';
+                continue;
             }
-            $html .= '</div>';
+            [$title, $subs] = $entry;
+            $open = isset($subs[$active]);
+            $first = reset($subs)[1];
+            $html .= '<div class="sp-nav-grp' . ($open ? ' is-open is-current' : '') . '" data-grp="' . $e($key) . '">'
+                . '<a class="sp-side-link sp-nav-parent' . ($open ? ' is-parent-active' : '') . '" href="' . $e($url($first)) . '" aria-expanded="' . ($open ? 'true' : 'false') . '">'
+                . '<span class="sp-side-icon">' . $icon . '</span><span>' . $e($title) . '<i class="sp-nav-chev" aria-hidden="true"></i></span></a>'
+                . '<div class="sp-nav-sub">';
+            foreach ($subs as $k => [$sl, $q]) {
+                $html .= '<a class="sp-side-link is-sub' . ($k === $active ? ' is-active' : '') . '" href="' . $e($url($q)) . '"><span>' . $e($sl) . '</span></a>';
+            }
+            $html .= '</div></div>';
         }
+        // A click on a section opens it (and closes the others); with the sidebar as icons only it leads to its first page.
+        $html .= '<script>(function(){var nav=document.currentScript.parentNode;nav.querySelectorAll(".sp-nav-parent").forEach(function(a){a.addEventListener("click",function(ev){'
+            . 'var sb=nav.closest(".sp-sidebar");if(document.documentElement.classList.contains("sp-sb-collapsed")||(sb&&sb.getBoundingClientRect().width<140)||window.innerWidth<=900)return;'
+            . 'ev.preventDefault();var g=a.parentNode,open=!g.classList.contains("is-open");'
+            . 'nav.querySelectorAll(".sp-nav-grp.is-open").forEach(function(o){if(o!==g){o.classList.remove("is-open");o.firstChild.setAttribute("aria-expanded","false");}});'
+            . 'g.classList.toggle("is-open",open);a.setAttribute("aria-expanded",open?"true":"false");});});})();</script>';
         return $html . '</nav>';
     }
 
