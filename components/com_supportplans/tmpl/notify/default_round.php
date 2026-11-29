@@ -42,6 +42,7 @@ foreach ($this->planRows as $row) {
 <form action="<?php echo $e(OfferHelper::url('task=sites.saveRound', false)); ?>" method="post" id="adminForm">
 <div class="sp-card">
   <div class="sp-title-row"><h2><?php echo $e($r->title); ?></h2><?php echo NotifyUi::status($r->status === 'applied' ? 'active' : $r->status, Sites::ROUND_STATUSES + ['active' => 'Χωρίς ενημέρωση πελάτη']); ?></div>
+  <?php if (!empty($r->update_date)): ?><p class="sp-n-help">Ημερομηνία ενημέρωσης: <b><?php echo $e(Notify::dateGr($r->update_date)); ?></b><?php echo $r->update_date < Notify::today() ? ' (καταγράφεται με αυτή την ημερομηνία)' : ''; ?></p><?php endif; ?>
   <?php if ($draft): ?><label class="sp-su-title">Τίτλος<input name="title" value="<?php echo $e($r->title); ?>"></label><?php endif; ?>
   <div class="sp-su-summary">
    <?php foreach ($r->entriesList as $x): ?>

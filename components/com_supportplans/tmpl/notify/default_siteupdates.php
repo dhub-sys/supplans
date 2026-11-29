@@ -22,6 +22,7 @@ $n = 0;
 <form action="<?php echo $e(OfferHelper::url('task=sites.prepare', false)); ?>" method="post" id="sp-su-form">
 <div class="sp-card">
   <div class="sp-su-top">
+   <label>Ημερομηνία ενημέρωσης<input type="date" name="update_date" value="<?php echo $e(Notify::today()); ?>" max="<?php echo $e(Notify::today()); ?>" class="sp-su-date"></label>
    <label>Τίτλος<input name="title" placeholder="Ενημερώσεις <?php echo $e(Notify::dateGr(Notify::today())); ?>"></label>
    <label>Αναζήτηση<input type="search" id="sp-su-q" placeholder="π.χ. YOOtheme, Greek, Akeeba"></label>
    <div class="sp-su-cms" role="group" aria-label="CMS"><button type="button" class="is-active" data-cms="">Όλα</button><button type="button" data-cms="joomla">Joomla</button><button type="button" data-cms="wordpress">WordPress</button></div>

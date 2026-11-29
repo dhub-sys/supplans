@@ -209,8 +209,10 @@ class SitesController extends BaseController
             return;
         }
         $now = Notify::now();
-        $title = trim($this->str('title', 255)) ?: 'Ενημερώσεις ' . Notify::dateGr(Notify::today());
-        $o = (object) ['title' => $title, 'entries' => json_encode($entries, JSON_UNESCAPED_UNICODE), 'plan' => json_encode($plan, JSON_UNESCAPED_UNICODE),
+        $date = Notify::parseDate($this->input->post->getString('update_date', ''));
+        if ($date === '' || $date > Notify::today()) $date = Notify::today();
+        $title = trim($this->str('title', 255)) ?: 'Ενημερώσεις ' . Notify::dateGr($date);
+        $o = (object) ['title' => $title, 'update_date' => $date, 'entries' => json_encode($entries, JSON_UNESCAPED_UNICODE), 'plan' => json_encode($plan, JSON_UNESCAPED_UNICODE),
             'status' => 'draft', 'sites' => count($plan), 'messages' => 0, 'created' => $now, 'modified' => $now];
         $this->db()->insertObject(Sites::T_ROUNDS, $o, 'id');
         // "Καταγραφή απευθείας": every site that has the item gets the update, no review step.
@@ -286,6 +288,71 @@ class SitesController extends BaseController
         $db->setQuery($db->getQuery(true)->delete($db->quoteName(Sites::T_ROUNDS))->where('id=' . $this->input->post->getInt('id', 0))->where("status='draft'"))->execute();
         $this->msg('Το πρόχειρο διαγράφηκε.');
         $this->go('section=siteupdates');
+    }
+
+    /** History of updates from Excel (with past dates). */
+    public function importUpdates(): void
+    {
+        $this->guard();
+        $file = $this->input->files->get('sheet', null, 'raw');
+        if (!is_array($file) || (int) ($file['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+            $this->msg('Δεν ανέβηκε αρχείο.', 'error');
+            $this->go('section=rounds');
+            return;
+        }
+        $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+        try {
+            $rows = $ext === 'xlsx' ? Xlsx::read((string) $file['tmp_name'], 'Ενημερώσεις') : ($ext === 'csv' ? $this->readCsv((string) $file['tmp_name']) : []);
+        } catch (\Throwable $e) {
+            $this->msg($e->getMessage(), 'error');
+            $this->go('section=rounds');
+            return;
+        }
+        if (!$rows) {
+            $this->msg('Επιτρέπεται αρχείο Excel (.xlsx) ή .csv.', 'error');
+            $this->go('section=rounds');
+            return;
+        }
+        $r = Sites::importUpdates($rows);
+        $this->msg(sprintf('Καταγράφηκαν %d ενημερώσεις σε %d sites (από %d γραμμές), με τις ημερομηνίες του αρχείου. Θα συμπεριληφθούν στην επόμενη σύνοψη προς τους πελάτες.', $r['updates'], $r['sites'], $r['rows']), $r['updates'] ? 'message' : 'warning');
+        if ($r['errors']) {
+            $this->msg('Γραμμές που δεν περάστηκαν:<br>' . implode('<br>', array_map(static fn($x) => htmlspecialchars($x, ENT_QUOTES, 'UTF-8'), array_slice($r['errors'], 0, 40))), 'warning');
+        }
+        $this->go($r['round'] ? 'section=rounds&id=' . $r['round'] : 'section=rounds');
+    }
+
+    /** Template of the history import, with the items in use. */
+    public function updatesTemplate(): void
+    {
+        $this->guard();
+        $items = [['Στοιχείο', 'Sites', 'Εκδόσεις σε χρήση']];
+        foreach (Sites::inventory() as $x) {
+            $items[] = [$x['name'], $x['sites'], implode(', ', array_map(static fn($v, $n) => $v . ' ×' . $n, array_keys($x['versions']), $x['versions']))];
+        }
+        $first = $items[1][0] ?? 'YOOtheme Pro';
+        $rows = [['Ημερομηνία', 'Site', 'Στοιχείο', 'Από έκδοση', 'Νέα έκδοση'],
+            ['05/11/2026', '', $first, '5.5.3', '5.5.4'],
+            ['19/11/2026', '', $first, '5.5.4', '5.5.5'],
+            ['12/11/2026', 'example.gr', 'Akeeba Backup Pro', '10.2.2', '10.2.3']];
+        $help = [['Οδηγίες'],
+            ['Μία γραμμή για κάθε ενημέρωση: ημερομηνία, (site), στοιχείο, από έκδοση, νέα έκδοση.'],
+            ['Site κενό = η ενημέρωση έγινε σε ΟΛΑ τα sites που έχουν το στοιχείο. Γράψτε site μόνο για εξαιρέσεις.'],
+            ['Το «Στοιχείο» γράφεται ακριβώς όπως στα sites (δείτε το φύλλο «Στοιχεία»).'],
+            ['«Από έκδοση» προαιρετικό: αν συμπληρωθεί, η ενημέρωση δεν καταγράφεται σε sites που είναι ακόμα σε παλαιότερη έκδοση από αυτή.'],
+            ['Sites που έχουν ήδη τη νέα έκδοση καταγράφονται κανονικά· όσα έχουν παλαιότερη, ενημερώνονται στη νέα.'],
+            ['Οι ημερομηνίες μπορεί να είναι παλιές (όχι μελλοντικές). Η σύνοψη προς τους πελάτες δείχνει κάθε ενημέρωση με την ημερομηνία της.']];
+        $data = Xlsx::build([
+            ['name' => 'Ενημερώσεις', 'rows' => $rows, 'widths' => [14, 26, 34, 14, 14]],
+            ['name' => 'Στοιχεία', 'rows' => $items, 'widths' => [36, 8, 60]],
+            ['name' => 'Οδηγίες', 'rows' => $help, 'widths' => [120]],
+        ]);
+        $app = Factory::getApplication();
+        $app->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true);
+        $app->setHeader('Content-Disposition', 'attachment; filename="enimeroseis-protypo.xlsx"', true);
+        $app->setHeader('Content-Length', (string) strlen($data), true);
+        $app->sendHeaders();
+        echo $data;
+        $app->close();
     }
 
     /* ------------------------------------------------------------ monthly summary */

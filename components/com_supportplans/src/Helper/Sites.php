@@ -451,6 +451,8 @@ final class Sites
         $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_ROUNDS))->set("status='applying'")->where('id=' . $id)->where("status='draft'"))->execute();
         if ($db->getAffectedRows() < 1) return [0, 0, 0];
         $now = Notify::now();
+        // Date of the updates (may be in the past): noon of that day, local time.
+        $when = !empty($round->update_date) ? self::localNoonUtc((string) $round->update_date) : $now;
         [$sites, $items, $messages] = [0, 0, 0];
         $byClient = [];
         foreach (self::planRows($round) as $row) {
@@ -464,7 +466,7 @@ final class Sites
                 $core = self::coreName((string) $site->cms);
                 self::setItem((int) $site->id, $u['n'], $u['v'], $core !== '' && strcasecmp($core, $u['n']) === 0);
                 $h = (object) ['round_id' => $id, 'site_id' => (int) $site->id, 'name' => $u['n'], 'old_version' => (string) $u['o'], 'new_version' => $u['v'],
-                    'notify' => $inform ? 1 : 0, 'created' => $now];
+                    'notify' => $inform ? 1 : 0, 'created' => $when];
                 $db->insertObject(self::T_UPDATES, $h, 'id');
                 $ids[] = (int) $h->id;
                 $items++;
@@ -479,7 +481,7 @@ final class Sites
             }
         }
         foreach ($byClient as $cid => $c) {
-            [$subject, $body] = self::buildMessage($c['groups'], $c['client'], Notify::dateGr(Notify::today()));
+            [$subject, $body] = self::buildMessage($c['groups'], $c['client'], Notify::dateGr(substr(self::localDate($when), 0, 10)));
             if (Notify::queue(['client_id' => $cid, 'kind' => 'siteupdate', 'ref' => 'siteupdate:' . $id . ':' . $cid,
                 'to_email' => $c['client']->email, 'subject' => $subject, 'body' => $body])) {
                 $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_UPDATES))->set('notified=' . $db->quote($now))->where('id IN (' . implode(',', $c['ids']) . ')'))->execute();
@@ -503,8 +505,105 @@ final class Sites
         return Notify::dateGr($fromYmd) . ' – ' . Notify::dateGr($toYmd);
     }
 
+    /** UTC datetime of 12:00 local time of a day (a date without time). */
+    public static function localNoonUtc(string $ymd): string
+    {
+        return (new \DateTimeImmutable($ymd . ' 12:00:00', Notify::tz()))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * History of updates from Excel / CSV: Ημερομηνία | Site | Στοιχείο | Από έκδοση | Νέα έκδοση.
+     * An empty Site = every active site with that item (that reached at least the "Από έκδοση"). The updates
+     * are recorded with their date (for the summary) and the site gets the new version when it
+     * has an older one; sites already at it keep it. Returns counts and errors.
+     */
+    public static function importUpdates(array $rows): array
+    {
+        $r = ['rows' => 0, 'updates' => 0, 'sites' => 0, 'round' => 0, 'errors' => []];
+        if (!$rows) {
+            $r['errors'][] = 'Το αρχείο είναι κενό.';
+            return $r;
+        }
+        $headerLine = array_key_first($rows);
+        $cols = ['date' => ['ημερομηνια', 'date'], 'site' => ['site', 'domain', 'project'], 'item' => ['στοιχειο', 'extension', 'plugin', 'cms / extension', 'ονομα'],
+            'old' => ['απο εκδοση', 'απο', 'παλια εκδοση', 'from'], 'new' => ['νεα εκδοση', 'σε', 'εκδοση', 'to', 'version']];
+        $map = [];
+        foreach ($rows[$headerLine] as $i => $h) {
+            $h = self::normaliseHeader((string) $h);
+            foreach ($cols as $k => $names) if (in_array($h, $names, true) && !isset($map[$k])) $map[$k] = $i;
+        }
+        unset($rows[$headerLine]);
+        foreach (['date' => 'Ημερομηνία', 'item' => 'Στοιχείο', 'new' => 'Νέα έκδοση'] as $k => $label) {
+            if (!isset($map[$k])) {
+                $r['errors'][] = 'Δεν βρέθηκε η στήλη «' . $label . '». Χρησιμοποιήστε το πρότυπο.';
+                return $r;
+            }
+        }
+        $db = self::db();
+        $today = Notify::today();
+        $now = Notify::now();
+        $round = (object) ['title' => 'Εισαγωγή ιστορικού από Excel', 'entries' => '[]', 'plan' => '[]', 'status' => 'logged', 'sites' => 0, 'messages' => 0, 'created' => $now, 'modified' => $now, 'applied' => $now];
+        $db->insertObject(self::T_ROUNDS, $round, 'id');
+        $r['round'] = (int) $round->id;
+        $touched = [];
+        $entries = [];
+        foreach ($rows as $line => $cells) {
+            $get = static fn(string $k) => isset($map[$k]) ? trim((string) ($cells[$map[$k]] ?? '')) : '';
+            if (implode('', array_map(static fn($c) => trim((string) $c), $cells)) === '') continue;
+            $date = Xlsx::toDate($get('date'));
+            $item = mb_substr($get('item'), 0, 190);
+            $new = mb_substr(ltrim($get('new'), 'vV'), 0, 50);
+            $old = mb_substr(ltrim($get('old'), 'vV'), 0, 50);
+            if ($date === '' || $item === '' || $new === '') {
+                $r['errors'][] = 'Γραμμή ' . $line . ': χρειάζονται Ημερομηνία (π.χ. 05/11/2026), Στοιχείο και Νέα έκδοση.';
+                continue;
+            }
+            if ($date > $today) {
+                $r['errors'][] = 'Γραμμή ' . $line . ': η ημερομηνία ' . Notify::dateGr($date) . ' είναι μελλοντική.';
+                continue;
+            }
+            $domain = self::domain($get('site'));
+            $q = $db->getQuery(true)->select('s.id, s.cms, i.version')->from($db->quoteName(self::T_SITES, 's'))
+                ->join('INNER', $db->quoteName(self::T_ITEMS, 'i') . ' ON i.site_id=s.id AND LOWER(i.name)=' . $db->quote(mb_strtolower($item)))
+                ->where("s.status='active'");
+            if ($domain !== '') $q->where('s.domain=' . $db->quote($domain));
+            $found = $db->setQuery($q)->loadObjectList();
+            if (!$found) {
+                $r['errors'][] = 'Γραμμή ' . $line . ': ' . ($domain !== '' ? 'το ' . $domain . ' δεν έχει' : 'κανένα site δεν έχει') . ' το «' . $item . '» (ελέγξτε το όνομα).';
+                continue;
+            }
+            $r['rows']++;
+            $when = self::localNoonUtc($date);
+            foreach ($found as $f) {
+                $cur = trim((string) $f->version);
+                // The list of the sites often has the final versions already (5.5.5 after 5.5.3 → 5.5.4 →
+                // 5.5.5): every site that reached at least the "Από έκδοση" gets the step recorded.
+                // A site still older than it was not updated by this step.
+                if ($old !== '' && $cur !== '' && self::vcmp($cur, $old) < 0) continue;
+                $from = $old !== '' ? $old : (self::vcmp($cur, $new) < 0 ? $cur : '');
+                $h = (object) ['round_id' => (int) $round->id, 'site_id' => (int) $f->id, 'name' => $item, 'old_version' => $from, 'new_version' => $new, 'notify' => 1, 'created' => $when];
+                $db->insertObject(self::T_UPDATES, $h);
+                if ($cur === '' || self::vcmp($cur, $new) < 0) {
+                    $core = self::coreName((string) $f->cms);
+                    self::setItem((int) $f->id, $item, $new, $core !== '' && strcasecmp($core, $item) === 0);
+                }
+                $touched[(int) $f->id] = true;
+                $r['updates']++;
+            }
+            $entries[] = ['n' => $item, 'o' => $old, 'v' => $new];
+        }
+        $r['sites'] = count($touched);
+        $db->setQuery($db->getQuery(true)->update($db->quoteName(self::T_ROUNDS))
+            ->set(['sites=' . $r['sites'], 'entries=' . $db->quote(json_encode($entries, JSON_UNESCAPED_UNICODE))])->where('id=' . (int) $round->id))->execute();
+        if (!$r['updates']) {
+            $db->setQuery($db->getQuery(true)->delete($db->quoteName(self::T_ROUNDS))->where('id=' . (int) $round->id))->execute();
+            $r['round'] = 0;
+        }
+        return $r;
+    }
+
     /** Local date (Y-m-d) of a UTC datetime. */
-    private static function localDate(string $utc): string
+    public static function localDate(string $utc): string
     {
         return (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone(Notify::tz())->format('Y-m-d');
     }

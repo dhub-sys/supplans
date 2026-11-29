@@ -101,6 +101,7 @@ class Com_SupportplansInstallerScript
    '#__supportplans_catalog'=>['expired_text'=>'mediumtext NULL'],
    '#__supportplans_clients'=>['salutation'=>"varchar(190) NOT NULL DEFAULT ''",'nameday'=>"varchar(20) NOT NULL DEFAULT ''"],
    '#__supportplans_site_updates'=>['notify'=>'tinyint NOT NULL DEFAULT 1','notified'=>'datetime NULL'],
+   '#__supportplans_update_rounds'=>['update_date'=>'date NULL'],
    '#__supportplans_notify_campaigns'=>['card_image'=>"varchar(500) NOT NULL DEFAULT ''",'send_at'=>'datetime NULL'],
    '#__supportplans_offer_sends'=>['doc_type'=>"varchar(20) NOT NULL DEFAULT 'offer'",'link_otp'=>'tinyint NOT NULL DEFAULT 0','link_expires'=>'datetime NULL'],
    '#__supportplans_notify_messages'=>['service_ids'=>"varchar(1000) NOT NULL DEFAULT ''"],

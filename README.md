@@ -978,3 +978,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.37.1
 - Πίνακας υπηρεσιών: «Πληρώθηκε…» + μενού «⋯» (fixed θέση), συμπαγής διάταξη που χωρά σε 1280px.
+
+## v1.38.0
+- Ημερομηνία ενημέρωσης (και παλιά) στις Νέες ενημερώσεις (`update_rounds.update_date`)· εισαγωγή ιστορικού ενημερώσεων από Excel με ημερομηνίες (κενό Site = όλα τα sites με το στοιχείο).
