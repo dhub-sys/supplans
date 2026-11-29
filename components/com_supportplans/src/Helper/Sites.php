@@ -333,6 +333,9 @@ final class Sites
     {
         if (!$updates) return '';
         $dated = isset($updates[0]['d']);
+        // The CMS first (Joomla / WordPress), then the plugins; by date inside each part.
+        $updates = self::coreFirst($updates);
+        $hasCore = self::isCore($updates[0]['n']);
         $b = Notify::brandColors();
         $font = Notify::fontStack();
         $cell = 'padding:9px 12px;font-family:' . $font . ';font-size:14px;line-height:20px;mso-line-height-rule:exactly;border-top:1px solid #eef0f4;text-align:left;vertical-align:top;';
@@ -341,7 +344,17 @@ final class Sites
             . '<tr>' . ($dated ? '<th style="' . $head . '">Ημερομηνία</th>' : '') . '<th style="' . $head . '">Ενημέρωση</th><th style="' . $head . '">Προηγούμενη έκδοση</th><th style="' . $head . '">Νέα έκδοση</th></tr>';
         $e = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $prev = null;
+        $part = null;
+        $cols = $dated ? 4 : 3;
+        $section = 'padding:8px 12px;font-family:' . $font . ';font-size:13px;line-height:18px;font-weight:bold;color:#344054;background:#f2f4f7;border-top:1px solid #e4e7ec;text-align:left;';
         foreach ($updates as $u) {
+            // With a CMS update: a heading for the CMS part and one for the plugins.
+            $core = self::isCore($u['n']);
+            if ($hasCore && $core !== $part) {
+                $html .= '<tr><td colspan="' . $cols . '" style="' . $section . '">' . $e($core ? 'Πλατφόρμα - CMS: ' . self::coreLabel($u['n']) : 'Plugins & επεκτάσεις') . '</td></tr>';
+                $part = $core;
+                $prev = null;
+            }
             // The date once per day: the rows of a day read as one block of work.
             $date = $dated ? ($u['d'] !== $prev ? Notify::dateGr($u['d']) : '') : null;
             $sep = $dated && $u['d'] !== $prev && $prev !== null ? 'border-top:2px solid #e4e7ec;' : '';
@@ -357,6 +370,25 @@ final class Sites
                 . ($days > 1 ? ' σε ' . $days . ' ημερομηνίες' : '') . '</td></tr>';
         }
         return $html . '</table>';
+    }
+
+    /** Joomla / WordPress (the CMS itself). */
+    public static function isCore(string $name): bool
+    {
+        return in_array(mb_strtolower(trim($name)), ['joomla', 'wordpress', 'joomla!'], true);
+    }
+
+    public static function coreLabel(string $name): string
+    {
+        return strpos(mb_strtolower($name), 'word') === 0 ? 'WordPress' : 'Joomla';
+    }
+
+    /** The CMS updates first, then the rest; the order inside each part is kept (by date). */
+    public static function coreFirst(array $updates): array
+    {
+        $core = array_values(array_filter($updates, static fn($u) => self::isCore($u['n'])));
+        $rest = array_values(array_filter($updates, static fn($u) => !self::isCore($u['n'])));
+        return array_merge($core, $rest);
     }
 
     /** "Joomla 6.2.0 → Joomla 6.2.1" lines (plain text, e.g. for {updates_text}). */
@@ -443,6 +475,15 @@ final class Sites
             // "στην ιστοσελίδα σας acme.gr" / "στις ιστοσελίδες σας" (each one has its heading).
             'site_phrase' => count($domains) > 1 ? 'στις ιστοσελίδες σας' : 'στην ιστοσελίδα σας ' . ($domains[0] ?? ''),
             'site_of' => count($domains) > 1 ? 'των ιστοσελίδων σας' : 'της ιστοσελίδας σας',
+            // "του Joomla και των plugins" / "των plugins": what was updated.
+            'updates_scope' => (static function () use ($groups): string {
+                $cores = [];
+                foreach ($groups as $g) foreach ($g['updates'] as $u) if (self::isCore($u['n'])) $cores[self::coreLabel($u['n'])] = true;
+                $hasExt = false;
+                foreach ($groups as $g) foreach ($g['updates'] as $u) if (!self::isCore($u['n'])) $hasExt = true;
+                $c = implode(' και του ', array_keys($cores));
+                return $c !== '' ? 'του ' . $c . ($hasExt ? ' και των plugins' : '') : 'των plugins';
+            })(),
             'cms' => implode(' / ', $cms),
             'updates_count' => (string) array_sum(array_map(static fn($g) => count($g['updates']), $groups)),
             'period' => $period !== '' ? $period : Notify::dateGr(Notify::today()),
@@ -739,7 +780,7 @@ final class Sites
             $out[$sid]['to'] = $d;
         }
         foreach ($out as &$p) {
-            $p['updates'] = array_values($p['items']);
+            $p['updates'] = self::coreFirst(array_values($p['items']));
             unset($p['items']);
         }
         unset($p);

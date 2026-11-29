@@ -41,7 +41,7 @@ $v = static fn($k) => (string) Notify::setting($k);
    <label class="sp-wide">Θέμα<input name="notify_siteupdate_subject" value="<?php echo $e($v('notify_siteupdate_subject')); ?>"></label>
    <div class="sp-wide sp-field"><span class="sp-field-label">Κείμενο</span><textarea name="notify_siteupdate_body" rows="12" data-sp-editor><?php echo $e($v('notify_siteupdate_body')); ?></textarea></div>
   </div>
-  <p class="sp-n-help">Μεταβλητές: <code>{period}</code> (π.χ. «Νοέμβριος 2026» ή «01/11/2026 – 14/11/2026») <code>{updates}</code> (πίνακας με τις ενημερώσεις του site, σε δική του γραμμή) <code>{site_phrase}</code> («στην ιστοσελίδα σας example.gr» ή «στις ιστοσελίδες σας») <code>{site_of}</code> («της ιστοσελίδας σας» / «των ιστοσελίδων σας») <code>{site}</code> (το domain ή «a.gr και b.gr») <code>{cms}</code> <code>{updates_count}</code> <code>{date}</code> <code>{greeting}</code> <code>{client_name}</code> <code>{client_company}</code> <code>{company}</code>.</p>
+  <p class="sp-n-help">Μεταβλητές: <code>{period}</code> (π.χ. «Νοέμβριος 2026» ή «01/11/2026 – 14/11/2026») <code>{updates}</code> (πίνακας με τις ενημερώσεις του site, σε δική του γραμμή) <code>{site_phrase}</code> («στην ιστοσελίδα σας example.gr» ή «στις ιστοσελίδες σας») <code>{site_of}</code> («της ιστοσελίδας σας» / «των ιστοσελίδων σας») <code>{site}</code> (το domain ή «a.gr και b.gr») <code>{updates_scope}</code> («του Joomla και των plugins» / «των plugins») <code>{cms}</code> <code>{updates_count}</code> <code>{date}</code> <code>{greeting}</code> <code>{client_name}</code> <code>{client_company}</code> <code>{company}</code>.</p>
  </div>
  <input type="hidden" name="task" value="sites.saveSettings">
  <?php echo HTMLHelper::_('form.token'); ?>

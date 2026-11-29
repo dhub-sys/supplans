@@ -993,3 +993,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.38.4
 - Σύνοψη πελατών: συμπλήρωση της προηγούμενης έκδοσης ανά στοιχείο/νέα έκδοση (με προτάσεις).
+
+## v1.38.5
+- Μήνυμα ενημερώσεων: πρώτα «Πλατφόρμα - CMS» (Joomla/WordPress) και μετά «Plugins & επεκτάσεις»· μεταβλητή {updates_scope}.
