@@ -45,8 +45,10 @@ $clientId = $s ? (int) $s->client_id : Factory::getApplication()->input->getInt(
   <h2>Ιστορικό ενημερώσεων</h2>
   <?php if (!$this->history): ?><p class="text-muted">Δεν έχουν καταγραφεί ενημερώσεις ακόμα.</p><?php else: ?>
   <div class="table-responsive"><table class="table sp-offer-table">
-   <thead><tr><th>Ημερομηνία</th><th>Στοιχείο</th><th>Από</th><th>Σε</th></tr></thead>
-   <tbody><?php foreach ($this->history as $h): ?><tr><td><?php echo $e(Notify::datetimeGr($h->created)); ?></td><td><strong><?php echo $e($h->name); ?></strong></td><td class="text-muted"><?php echo $e($h->old_version ?: '—'); ?></td><td><strong><?php echo $e($h->new_version); ?></strong></td></tr><?php endforeach; ?></tbody>
+   <thead><tr><th>Ημερομηνία</th><th>Στοιχείο</th><th>Από</th><th>Σε</th><th>Σύνοψη</th><th></th></tr></thead>
+   <tbody><?php foreach ($this->history as $h): ?><tr><td><?php echo $e(Notify::dateGr(\Support\Component\Supportplans\Site\Helper\Sites::localDate((string) $h->created))); ?></td><td><strong><?php echo $e($h->name); ?></strong></td><td class="text-muted"><?php echo $e($h->old_version ?: '—'); ?></td><td><strong><?php echo $e($h->new_version); ?></strong></td>
+    <td><?php echo $h->notified ? '<span class="sp-offer-status is-accepted">Εστάλη ' . $e(Notify::dateGr(substr((string) $h->notified, 0, 10))) . '</span>' : ((int) $h->notify ? '<span class="sp-offer-status is-draft">Σε αναμονή</span>' : '<span class="sp-offer-status">Χωρίς μήνυμα</span>'); ?></td>
+    <td class="sp-num"><?php if (!$h->notified): ?><?php echo NotifyUi::button('sites.deleteUpdate', ['id' => $h->id, 'site' => $s->id], '×', 'Διαγραφή της ενημέρωσης «' . $h->name . ' ' . $h->new_version . '» από το ιστορικό του site (και από τη σύνοψη);', 'btn btn-sm btn-outline-danger'); ?><?php endif; ?></td></tr><?php endforeach; ?></tbody>
   </table></div>
   <?php endif; ?>
 </div>

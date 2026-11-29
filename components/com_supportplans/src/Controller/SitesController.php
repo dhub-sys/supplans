@@ -329,6 +329,18 @@ class SitesController extends BaseController
         $this->go('section=sitedigest');
     }
 
+    /** One wrong update off the history of a site (not if it was already sent). */
+    public function deleteUpdate(): void
+    {
+        $this->guard();
+        $db = $this->db();
+        $site = $this->input->post->getInt('site', 0);
+        $db->setQuery($db->getQuery(true)->delete($db->quoteName(Sites::T_UPDATES))
+            ->where('id=' . $this->input->post->getInt('id', 0))->where('site_id=' . $site)->where('notified IS NULL'))->execute();
+        $this->msg($db->getAffectedRows() ? 'Η ενημέρωση αφαιρέθηκε από το ιστορικό και τη σύνοψη του site.' : 'Η ενημέρωση έχει ήδη σταλεί στον πελάτη και δεν αφαιρείται.', $db->getAffectedRows() ? 'message' : 'warning');
+        $this->go('section=sites&id=' . $site);
+    }
+
     /** Removes duplicate updates already recorded. */
     public function dedupe(): void
     {
