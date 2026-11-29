@@ -1013,6 +1013,7 @@ class NotifyController extends BaseController
             'notify_batch_size' => max(1, min(200, $this->input->post->getInt('notify_batch_size', 20))),
             'notify_vat_rate' => max(0, min(100, round((float) str_replace(',', '.', (string) $this->input->post->getString('notify_vat_rate', '24')), 2))),
             'notify_group_days' => max(0, min(60, $this->input->post->getInt('notify_group_days', 7))),
+            'notify_timezone' => in_array($tzv = trim((string) $this->input->post->getString('notify_timezone', '')), \DateTimeZone::listIdentifiers(), true) ? $tzv : '',
             'notify_send_time' => preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', trim((string) $this->input->post->getString('notify_send_time', '')), $tm) ? sprintf('%02d:%02d', (int) $tm[1], (int) $tm[2]) : '',
             'notify_font' => isset(Notify::FONTS[$this->input->post->getCmd('notify_font', '')]) ? $this->input->post->getCmd('notify_font') : 'geom',
             'notify_font_outlook' => isset(Notify::OUTLOOK_FONTS[$this->input->post->getCmd('notify_font_outlook', '')]) ? $this->input->post->getCmd('notify_font_outlook') : 'aptos',

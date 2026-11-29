@@ -262,6 +262,17 @@ final class Notify
 
     public static function tz(): \DateTimeZone
     {
+        // The time zone of the Dashboard (Ρυθμίσεις email), else the one of Joomla.
+        $own = trim((string) ComponentHelper::getParams('com_supportplans')->get('notify_timezone', ''));
+        if ($own !== '' && in_array($own, \DateTimeZone::listIdentifiers(), true)) {
+            return new \DateTimeZone($own);
+        }
+        return self::joomlaTz();
+    }
+
+    /** Time zone of the Joomla site (Global configuration → Server). */
+    public static function joomlaTz(): \DateTimeZone
+    {
         try {
             return new \DateTimeZone((string) Factory::getApplication()->get('offset', 'UTC') ?: 'UTC');
         } catch (\Throwable $e) {
@@ -2319,6 +2330,45 @@ final class Notify
     }
 
     /** True from the send time of today until midnight (always true when no time is set). */
+    /**
+     * State of the automatic runs, for the settings: the scheduled task, the way Joomla triggers
+     * it and, per day, when the automatic messages were queued and sent (local time).
+     */
+    public static function schedulerInfo(): array
+    {
+        $db = self::db();
+        $out = ['task' => null, 'lazy' => true, 'webcron' => false, 'days' => []];
+        try {
+            $out['task'] = $db->setQuery($db->getQuery(true)->select('id, state, execution_rules, last_execution, next_execution, times_executed')
+                ->from($db->quoteName('#__scheduler_tasks'))->where($db->quoteName('type') . ' = ' . $db->quote('supportplans.notify'))->order('state DESC, id ASC'), 0, 1)->loadObject() ?: null;
+            $p = ComponentHelper::getParams('com_scheduler');
+            $out['lazy'] = (bool) (int) $p->get('lazy_scheduler.enabled', 1);
+            $out['webcron'] = (bool) (int) $p->get('webcron.enabled', 0);
+        } catch (\Throwable $e) {
+        }
+        try {
+            $rows = $db->setQuery($db->getQuery(true)->select('created, sent')->from($db->quoteName(self::T_MESSAGES))
+                ->where($db->quoteName('kind') . " IN ('renewal','invoice','greeting','siteupdate')")->where('created >= ' . $db->quote(gmdate('Y-m-d H:i:s', time() - 8 * 86400)))->order('created ASC'))->loadObjectList();
+            $tz = self::tz();
+            $loc = static fn($utc) => $utc ? (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone($tz) : null;
+            foreach ($rows as $r) {
+                $c = $loc($r->created);
+                $d = $c->format('Y-m-d');
+                $x = &$out['days'][$d];
+                $x['n'] = ($x['n'] ?? 0) + 1;
+                $x['queued'] = $x['queued'] ?? $c->format('H:i');
+                if ($r->sent && ($s = $loc($r->sent))) {
+                    $x['first'] = isset($x['first']) && $x['first'] < $s->format('H:i') ? $x['first'] : $s->format('H:i');
+                    $x['last'] = isset($x['last']) && $x['last'] > $s->format('H:i') ? $x['last'] : $s->format('H:i');
+                }
+                unset($x);
+            }
+            krsort($out['days']);
+        } catch (\Throwable $e) {
+        }
+        return $out;
+    }
+
     public static function sendTimeReached(): bool
     {
         $t = self::sendTime();

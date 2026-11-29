@@ -1018,3 +1018,6 @@ Ongoing / Pay as you go plans with configurable hourly rate, minimum charge and 
 
 ## v1.39.3
 - Μενού με ενότητες και υπομενού που ανοίγουν (accordion), νέα ιεράρχηση.
+
+## v1.39.4
+- Ζώνη ώρας αποστολών στις ρυθμίσεις και έλεγχος ώρας αποστολής (εργασία, Lazy Scheduler, ώρες ουράς/αποστολής ανά ημέρα).

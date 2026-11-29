@@ -317,6 +317,10 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.39.4</div><div><ul>
+   <li>Ρυθμίσεις email: «Ζώνη ώρας αποστολών» (π.χ. Europe/Athens), ανεξάρτητη από τη ζώνη ώρας του Joomla.</li>
+   <li>Αυτόματη εκτέλεση → «Έλεγχος ώρας αποστολής»: ζώνη ώρας, κατάσταση της εργασίας, τρόπος εκκίνησης (Lazy Scheduler / cron) και, ανά ημέρα, πότε μπήκαν στην ουρά και πότε εστάλησαν τα αυτόματα μηνύματα.</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.39.3</div><div><ul>
    <li>Νέο μενού: ενότητες με υπομενού που ανοίγουν με κλικ (μένει ανοιχτή μόνο η ενότητα της σελίδας). Επισκόπηση · Πελάτες · Ανανεώσεις &amp; πληρωμές · Έγγραφα · Συντήρηση sites · Επικοινωνία · Ρυθμίσεις (όλες οι ρυθμίσεις μαζί) · Σύστημα &amp; βοήθεια.</li>
   </ul></div></div>

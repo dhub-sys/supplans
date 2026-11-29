@@ -324,3 +324,10 @@ html body details.sp-n-en{border:1px solid #d6e4ff;background:#f5f8ff;border-rad
 html body details.sp-n-en>summary{cursor:pointer;padding:11px 0;font-weight:600;color:#1d4ed8;list-style-position:inside}
 html body details.sp-n-en[open]>summary{border-bottom:1px solid #d6e4ff;margin-bottom:10px}
 html body details.sp-n-en>.sp-grid,html body details.sp-n-en>.sp-field{padding-bottom:12px}
+/* v1.39.4 — check of the send time */
+html body .sp-n-diag-title{font-size:15px;margin:18px 0 8px}
+html body ul.sp-n-diag{list-style:none;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+html body ul.sp-n-diag li{padding:9px 12px 9px 34px;border-radius:9px;position:relative;font-size:14px;line-height:1.5}
+html body ul.sp-n-diag li::before{position:absolute;left:11px;top:9px;font-weight:700}
+html body ul.sp-n-diag li.is-ok{background:#ecfdf3}html body ul.sp-n-diag li.is-ok::before{content:"✓";color:#067647}
+html body ul.sp-n-diag li.is-warn{background:#fffaeb}html body ul.sp-n-diag li.is-warn::before{content:"!";color:#b54708}

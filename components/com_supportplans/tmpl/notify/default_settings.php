@@ -92,6 +92,11 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
   <div class="sp-grid">
    <label>Ημέρες υπενθύμισης (προεπιλογή)<input name="notify_reminder_days" value="<?php echo $e($v('notify_reminder_days')); ?>"></label>
    <label>Ώρα αποστολής αυτόματων υπενθυμίσεων<input type="time" name="notify_send_time" value="<?php echo $e(Notify::sendTimeLabel()); ?>"></label>
+   <?php $tzOwn = (string) $this->params->get('notify_timezone', ''); $tzJ = Notify::joomlaTz()->getName(); ?>
+   <label>Ζώνη ώρας αποστολών<select name="notify_timezone">
+    <option value="">Του Joomla (<?php echo $e($tzJ); ?>)</option>
+    <?php foreach (\DateTimeZone::listIdentifiers() as $tzId): ?><option value="<?php echo $e($tzId); ?>"<?php echo $tzOwn === $tzId ? ' selected' : ''; ?>><?php echo $e($tzId); ?></option><?php endforeach; ?>
+   </select><small class="sp-n-help">Τώρα: <b><?php echo $e((new \DateTimeImmutable('now', Notify::tz()))->format('H:i')); ?></b> (<?php echo $e(Notify::tz()->getName()); ?>). Για Ελλάδα: Europe/Athens.</small></label>
    <label>Μηνύματα ανά εκτέλεση<input type="number" min="1" max="200" name="notify_batch_size" value="<?php echo (int) $v('notify_batch_size'); ?>"></label>
    <label>Συνδυασμός λήξεων έως (ημέρες)<input type="number" min="0" max="60" name="notify_group_days" value="<?php echo (int) $v('notify_group_days'); ?>"></label>
    <label>Φ.Π.Α. (%)<input name="notify_vat_rate" inputmode="decimal" value="<?php echo $e(str_replace('.', ',', $v('notify_vat_rate'))); ?>"></label>
@@ -174,4 +179,25 @@ $vars = '<code>{greeting}</code> <code>{client_name}</code> <code>{client_compan
     ή, αν δεν υπάρχει πρόσβαση σε PHP CLI, ενεργοποιήστε το Web Cron στις επιλογές των Χρονοπρογραμματισμένων εργασιών και καλέστε το URL του.</li>
   </ol>
   <p class="sp-n-help">Τελευταία εκτέλεση: <?php echo $e(Notify::datetimeGr((string) $this->params->get('notify_last_run', ''))); ?>.</p>
+  <?php $si = Notify::schedulerInfo(); $tzName = Notify::tz()->getName(); $offH = Notify::tz()->getOffset(new \DateTime('now')) / 3600; $grH = (new \DateTimeZone('Europe/Athens'))->getOffset(new \DateTime('now')) / 3600; ?>
+  <h3 class="sp-n-diag-title">Έλεγχος ώρας αποστολής</h3>
+  <ul class="sp-n-diag">
+   <li class="<?php echo $offH == $grH ? 'is-ok' : 'is-warn'; ?>"><b>Ζώνη ώρας:</b> <?php echo $e($tzName); ?> — τώρα <?php echo $e((new \DateTimeImmutable('now', Notify::tz()))->format('H:i')); ?>.
+    <?php if ($offH != $grH): ?> Διαφέρει <?php echo $e(abs($grH - $offH)); ?> ώρ<?php echo abs($grH - $offH) == 1 ? 'α' : 'ες'; ?> από την ώρα Ελλάδας: οι <?php echo $e(Notify::sendTimeLabel() ?: '09:30'); ?> της ρύθμισης είναι <b><?php $t = Notify::sendTime() ?: [9, 30]; $m = ($t[0] * 60 + $t[1] + (int) round(($grH - $offH) * 60) + 1440) % 1440; echo sprintf('%02d:%02d', intdiv($m, 60), $m % 60); ?></b> ώρα Ελλάδας. Επιλέξτε «Europe/Athens» στη «Ζώνη ώρας αποστολών» παραπάνω.<?php endif; ?></li>
+   <?php $task = $si['task']; ?>
+   <?php if (!$task): ?><li class="is-warn"><b>Εργασία:</b> δεν βρέθηκε χρονοπρογραμματισμένη εργασία «Dashboard – Ειδοποιήσεις». Δημιουργήστε την (βήμα 1).</li>
+   <?php else: $rules = json_decode((string) $task->execution_rules, true) ?: []; ?>
+   <li class="<?php echo (int) $task->state === 1 ? 'is-ok' : 'is-warn'; ?>"><b>Εργασία:</b> <?php echo (int) $task->state === 1 ? 'ενεργή' : 'ανενεργή'; ?><?php if (($rules['rule-type'] ?? '') === 'interval-minutes'): ?>, κάθε <?php echo (int) $rules['interval-minutes']; ?> λεπτά<?php endif; ?>. Τελευταία εκτέλεση <?php echo $e(Notify::datetimeGr($task->last_execution)); ?>, επόμενη <?php echo $e(Notify::datetimeGr($task->next_execution)); ?>.</li>
+   <?php endif; ?>
+   <li class="<?php echo $si['lazy'] && !$si['webcron'] ? 'is-warn' : 'is-ok'; ?>"><b>Εκκίνηση:</b>
+    <?php if ($si['lazy'] && !$si['webcron']): ?>με τον «Lazy Scheduler» του Joomla: η εργασία τρέχει <b>μόνο όταν κάποιος ανοίξει μια σελίδα του site</b>. Αν δεν υπάρχει επισκέψη στις <?php echo $e(Notify::sendTimeLabel() ?: '09:30'); ?>, τα μηνύματα φεύγουν με την πρώτη επόμενη επίσκεψη. Για ακριβή ώρα, βάλτε το cron του βήματος 2 στο hosting.
+    <?php elseif ($si['webcron']): ?>Web Cron ενεργό (ακριβής ώρα, εφόσον το URL καλείται τακτικά από το hosting).
+    <?php else: ?>Lazy Scheduler ανενεργός: η εργασία τρέχει από cron του hosting.<?php endif; ?></li>
+  </ul>
+  <?php if ($si['days']): ?>
+  <table class="table sp-table sp-n-diag-days"><thead><tr><th>Ημέρα</th><th>Αυτόματα μηνύματα</th><th>Μπήκαν στην ουρά</th><th>Εστάλησαν</th></tr></thead><tbody>
+   <?php foreach ($si['days'] as $d => $x): ?><tr><td><?php echo $e(Notify::dateGr($d)); ?></td><td><?php echo (int) $x['n']; ?></td><td><?php echo $e($x['queued']); ?></td><td><?php echo isset($x['first']) ? $e($x['first'] . ($x['last'] !== $x['first'] ? ' – ' . $x['last'] : '')) : '—'; ?></td></tr><?php endforeach; ?>
+  </tbody></table>
+  <p class="sp-n-help">Υπενθυμίσεις, πληρωμές, ευχές και ενημερώσεις sites των τελευταίων 8 ημερών (όχι οι αποστολές/καμπάνιες). Αν η ώρα «Μπήκαν στην ουρά» είναι αργότερα από την ώρα αποστολής, η εργασία δεν έτρεξε στην ώρα της. Κάθε εκτέλεση στέλνει έως <?php echo (int) Notify::setting('notify_batch_size'); ?> μηνύματα.</p>
+  <?php endif; ?>
 </div>
