@@ -315,6 +315,24 @@ class SitesController extends BaseController
         $this->go('section=rounds&id=' . $id);
     }
 
+    /** Removes duplicate updates already recorded. */
+    public function dedupe(): void
+    {
+        $this->guard();
+        $n = Sites::dedupeUpdates();
+        $this->msg($n ? $n . ' διπλές ενημερώσεις αφαιρέθηκαν.' : 'Δεν βρέθηκαν διπλές ενημερώσεις.');
+        $this->go($this->input->post->getCmd('back', '') === 'digest' ? 'section=sitedigest' : 'section=rounds');
+    }
+
+    /** Undo of a logged round / import (only its updates not sent yet). */
+    public function undoRound(): void
+    {
+        $this->guard();
+        $n = Sites::undoRound($this->input->post->getInt('id', 0));
+        $this->msg($n . ' ενημερώσεις αφαιρέθηκαν από το ιστορικό και τη σύνοψη. Οι εκδόσεις των sites δεν άλλαξαν.');
+        $this->go('section=rounds');
+    }
+
     public function deleteRound(): void
     {
         $this->guard();
@@ -348,7 +366,8 @@ class SitesController extends BaseController
             return;
         }
         $r = Sites::importUpdates($rows);
-        $this->msg(sprintf('Καταγράφηκαν %d ενημερώσεις σε %d sites (από %d γραμμές), με τις ημερομηνίες του αρχείου. Θα συμπεριληφθούν στην επόμενη σύνοψη προς τους πελάτες.', $r['updates'], $r['sites'], $r['rows']), $r['updates'] ? 'message' : 'warning');
+        $this->msg(sprintf('Καταγράφηκαν %d ενημερώσεις σε %d sites (από %d γραμμές), με τις ημερομηνίες του αρχείου. Θα συμπεριληφθούν στην επόμενη σύνοψη προς τους πελάτες.', $r['updates'], $r['sites'], $r['rows'])
+            . ($r['dup'] ? ' ' . $r['dup'] . ' υπήρχαν ήδη και δεν περάστηκαν ξανά.' : ''), $r['updates'] ? 'message' : 'warning');
         if ($r['errors']) {
             $this->msg('Γραμμές που δεν περάστηκαν:<br>' . implode('<br>', array_map(static fn($x) => htmlspecialchars($x, ENT_QUOTES, 'UTF-8'), array_slice($r['errors'], 0, 40))), 'warning');
         }

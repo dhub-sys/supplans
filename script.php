@@ -148,6 +148,7 @@ class Com_SupportplansInstallerScript
    FROM `#__supportplans_notify_messages` WHERE `ref` LIKE 'renewal:%' AND `status` IN ('queued','sending','sent')")->execute();
   $this->resetOldRenewalTexts($db);
   $this->migrateGreeting($db);
+  $this->dedupeSiteUpdates($db);
   // v1.14.0: clients no longer have a phone number.
   if(isset($db->getTableColumns('#__supportplans_clients',false)['phone'])) $db->setQuery('ALTER TABLE `#__supportplans_clients` DROP COLUMN `phone`')->execute();
 
@@ -243,6 +244,22 @@ class Com_SupportplansInstallerScript
  }
  // v1.27.0: "Αγαπητέ/ή {client_name}," becomes "{greeting}," (general "Αγαπητέ/ή πελάτη" or the
  // client's own salutation) in the saved email texts and in draft campaigns.
+ // v1.38.3: the update history imported twice -> one row per site, item and new version
+ // (keeps the one sent, else the one with a previous version, else the oldest).
+ private function dedupeSiteUpdates($db): void
+ {
+  try {
+   $t=$db->quoteName('#__supportplans_site_updates');
+   $rows=$db->setQuery("SELECT id, site_id, LOWER(name) AS n, new_version, old_version, notified FROM $t ORDER BY id")->loadObjectList();
+   $best=[];$drop=[];
+   foreach($rows as $u){$k=$u->site_id.'|'.$u->n.'|'.$u->new_version;$sc=[$u->notified?1:0,(string)$u->old_version!==''?1:0,-(int)$u->id];
+    if(!isset($best[$k])){$best[$k]=[$u,$sc];continue;}
+    if($sc>$best[$k][1]){$drop[]=(int)$best[$k][0]->id;$best[$k]=[$u,$sc];}else{$drop[]=(int)$u->id;}}
+   foreach(array_chunk($drop,500) as $ids){$db->setQuery("DELETE FROM $t WHERE id IN (".implode(',',$ids).")")->execute();}
+  } catch (\Throwable $e) {
+  }
+ }
+
  private function migrateGreeting($db): void
  {
   try{

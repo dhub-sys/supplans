@@ -36,6 +36,7 @@ foreach ($this->planRows as $row) {
  <?php echo NotifyUi::button('sites.deleteRound', ['id' => $r->id], 'Διαγραφή', 'Διαγραφή του πρόχειρου;', 'btn btn-outline-danger'); ?>
 <?php else: ?>
  <a class="btn btn-outline-secondary" href="<?php echo NotifyUi::url('section=log&kind=siteupdate'); ?>">Μηνύματα</a>
+ <?php if ($r->status !== 'applying'): ?><?php echo NotifyUi::button('sites.undoRound', ['id' => $r->id], 'Αναίρεση καταγραφής', 'Οι ενημερώσεις αυτής της καταγραφής που δεν έχουν σταλεί θα αφαιρεθούν από το ιστορικό και τη σύνοψη (οι εκδόσεις των sites μένουν). Συνέχεια;', 'btn btn-outline-danger'); ?><?php endif; ?>
 <?php endif; ?>
  <a class="btn btn-outline-secondary" href="<?php echo NotifyUi::url('section=rounds'); ?>">Κλείσιμο</a>
 </div>

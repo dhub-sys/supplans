@@ -521,6 +521,49 @@ final class Sites
         return Notify::dateGr($fromYmd) . ' – ' . Notify::dateGr($toYmd);
     }
 
+    public static function hasUpdate(int $siteId, string $name, string $new): bool
+    {
+        $db = self::db();
+        return (bool) $db->setQuery($db->getQuery(true)->select('id')->from($db->quoteName(self::T_UPDATES))
+            ->where('site_id=' . $siteId)->where('LOWER(name)=' . $db->quote(mb_strtolower(trim($name))))->where('new_version=' . $db->quote(trim($new))), 0, 1)->loadResult();
+    }
+
+    /**
+     * Removes duplicate updates (same site, item and new version), keeping one: the one already
+     * sent, else the one with a known previous version, else the oldest. Returns how many went.
+     */
+    public static function dedupeUpdates(): int
+    {
+        $db = self::db();
+        $rows = $db->setQuery($db->getQuery(true)->select('id, site_id, name, old_version, new_version, notified')->from($db->quoteName(self::T_UPDATES))->order('id ASC'))->loadObjectList();
+        $best = [];
+        $drop = [];
+        foreach ($rows as $u) {
+            $k = $u->site_id . '|' . mb_strtolower($u->name) . '|' . $u->new_version;
+            if (!isset($best[$k])) { $best[$k] = $u; continue; }
+            $b = $best[$k];
+            $score = static fn($x) => [$x->notified ? 1 : 0, (string) $x->old_version !== '' ? 1 : 0, -(int) $x->id];
+            if ($score($u) > $score($b)) { $drop[] = (int) $b->id; $best[$k] = $u; } else { $drop[] = (int) $u->id; }
+        }
+        foreach (array_chunk($drop, 500) as $ids) {
+            $db->setQuery($db->getQuery(true)->delete($db->quoteName(self::T_UPDATES))->where('id IN (' . implode(',', $ids) . ')'))->execute();
+        }
+        return count($drop);
+    }
+
+    /** Undo of a logged round / import: its updates not sent yet leave the history (versions stay). */
+    public static function undoRound(int $id): int
+    {
+        $db = self::db();
+        $db->setQuery($db->getQuery(true)->delete($db->quoteName(self::T_UPDATES))->where('round_id=' . $id)->where('notified IS NULL'))->execute();
+        $n = (int) $db->getAffectedRows();
+        $left = (int) $db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName(self::T_UPDATES))->where('round_id=' . $id))->loadResult();
+        if (!$left) {
+            $db->setQuery($db->getQuery(true)->delete($db->quoteName(self::T_ROUNDS))->where('id=' . $id))->execute();
+        }
+        return $n;
+    }
+
     /** UTC datetime of 12:00 local time of a day (a date without time). */
     public static function localNoonUtc(string $ymd): string
     {
@@ -535,7 +578,7 @@ final class Sites
      */
     public static function importUpdates(array $rows): array
     {
-        $r = ['rows' => 0, 'updates' => 0, 'sites' => 0, 'round' => 0, 'errors' => []];
+        $r = ['rows' => 0, 'updates' => 0, 'sites' => 0, 'round' => 0, 'dup' => 0, 'errors' => []];
         if (!$rows) {
             $r['errors'][] = 'Το αρχείο είναι κενό.';
             return $r;
@@ -603,6 +646,11 @@ final class Sites
                 // A site still older than it was not updated by this step.
                 if ($old !== '' && $cur !== '' && self::vcmp($cur, $old) < 0) continue;
                 $from = $old !== '' ? $old : (self::vcmp($cur, $new) < 0 ? $cur : '');
+                // Already recorded (same site, item and new version, e.g. the file imported twice).
+                if (self::hasUpdate((int) $f->id, $item, $new)) {
+                    $r['dup']++;
+                    continue;
+                }
                 $h = (object) ['round_id' => (int) $round->id, 'site_id' => (int) $f->id, 'name' => $item, 'old_version' => $from, 'new_version' => $new, 'notify' => 1, 'created' => $when];
                 $db->insertObject(self::T_UPDATES, $h);
                 if ($cur === '' || self::vcmp($cur, $new) < 0) {
