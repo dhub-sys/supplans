@@ -966,6 +966,26 @@ class NotifyController extends BaseController
         $this->go('section=log');
     }
 
+    /** A copy of a message to another address (e.g. after a wrong e-mail was corrected), sent now. */
+    public function resend(): void
+    {
+        $this->guard();
+        $m = Notify::message($this->input->post->getInt('id', 0));
+        $to = $this->email('to');
+        if (!$m || $m->kind === 'test' || $to === '') {
+            $this->msg($to === '' ? 'Συμπληρώστε έγκυρο email.' : 'Το μήνυμα δεν βρέθηκε.', 'error');
+            $this->go('section=log' . ($m ? '&id=' . (int) $m->id : ''));
+            return;
+        }
+        $id = Notify::queue(['client_id' => (int) $m->client_id, 'service_id' => (int) $m->service_id, 'service_ids' => (string) $m->service_ids,
+            'campaign_id' => (int) $m->campaign_id, 'kind' => $m->kind, 'to_email' => $to, 'subject' => (string) $m->subject, 'body' => (string) $m->body,
+            'unsub_url' => (string) $m->unsub_url, 'ref' => 'resend:' . (int) $m->id . ':' . bin2hex(random_bytes(4))]);
+        $ok = $id && Notify::sendNow($id);
+        $n = $id ? Notify::message($id) : null;
+        $this->msg($ok ? 'Το μήνυμα εστάλη ξανά στο ' . $to . '.' : 'Δεν εστάλη: ' . ($n ? (string) $n->last_error : ''), $ok ? 'message' : 'error');
+        $this->go('section=log&id=' . ($id ?: (int) $m->id));
+    }
+
     public function cancel(): void
     {
         $this->guard();

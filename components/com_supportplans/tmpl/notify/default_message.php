@@ -20,3 +20,15 @@ $m = $this->selected;
   </dl>
   <?php echo NotifyUi::preview((string) $m->body); ?>
 </div>
+<?php if ($m->kind !== 'test' && in_array($m->status, ['sent', 'failed', 'cancelled'], true)): ?>
+<?php $cl = (int) $m->client_id ? Notify::client((int) $m->client_id) : null; $current = $cl && $cl->email !== '' ? (string) $cl->email : (string) $m->to_email; ?>
+<div class="sp-card">
+  <h2>Αποστολή ξανά</h2>
+  <p class="sp-n-help">Στέλνει τώρα ένα αντίγραφο αυτού του μηνύματος (ίδιο θέμα και κείμενο), π.χ. αν το email ήταν λάθος και το διορθώσατε στην καρτέλα του πελάτη.<?php if ($cl && strcasecmp($current, (string) $m->to_email) !== 0): ?> <b>Το email του πελάτη έχει αλλάξει από τότε</b> (στάλθηκε στο <?php echo $e($m->to_email); ?>).<?php endif; ?></p>
+  <form method="post" action="<?php echo $e(\Support\Component\Supportplans\Site\Helper\OfferHelper::url('task=notify.resend', false)); ?>" class="sp-n-filters">
+   <input type="email" name="to" required value="<?php echo $e($current); ?>" aria-label="Email παραλήπτη">
+   <input type="hidden" name="id" value="<?php echo (int) $m->id; ?>"><?php echo \Joomla\CMS\HTML\HTMLHelper::_('form.token'); ?>
+   <button class="btn btn-primary" onclick="return confirm('Αποστολή του μηνύματος στο ' + this.form.to.value + ';')">Αποστολή ξανά</button>
+  </form>
+</div>
+<?php endif; ?>

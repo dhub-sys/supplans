@@ -2228,6 +2228,8 @@ final class Notify
     private static function skipReason(object $m, ?object $client): string
     {
         if ($m->kind === 'test') return '';
+        // "Αποστολή ξανά": the address was chosen by hand, now.
+        if (strpos((string) ($m->ref ?? ''), 'resend:') === 0) return '';
         if ($m->kind === 'invoice') {
             // Only while the invoice is still unpaid and its email has not changed.
             $inv = preg_match('/^invoice:(\d+):/', (string) $m->ref, $mm) ? self::invoice((int) $mm[1]) : null;
