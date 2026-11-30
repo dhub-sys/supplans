@@ -1045,13 +1045,52 @@ final class Sites
     public static function autoDigest(): int
     {
         [$key, $due] = self::digestSlot();
-        if ($key === '' || !$due || (string) Notify::setting('notify_sitedigest_last') === $key) return 0;
+        // The period together with the schedule: a new schedule (e.g. from the 1st to the last day)
+        // is a new slot, also within a month that already had a summary. Only updates not sent yet
+        // go out, so no update is ever sent twice.
+        $period = $key;
+        if ($key !== '') $key .= '@' . self::frequency() . ':' . (int) Notify::setting('notify_sitedigest_day') . ':' . (int) Notify::setting('notify_sitedigest_day2') . ':' . (int) Notify::setting('notify_sitedigest_weekday');
+        $last = (string) Notify::setting('notify_sitedigest_last');
+        if ($key === '' || !$due || $last === $key) return 0;
+        // Before v1.39.6 the slot was the period alone: it counts as sent when the last summary
+        // went out on or after the day of the current schedule.
+        if ($last === $period && strpos($last, '@') === false && self::legacySlotDone($period)) {
+            try {
+                OfferHelper::saveParam('notify_sitedigest_last', $key);
+            } catch (\Throwable $e) {
+            }
+            return 0;
+        }
         try {
             OfferHelper::saveParam('notify_sitedigest_last', $key);
         } catch (\Throwable $e) {
             return 0;
         }
         return self::sendDigest(null, self::todayStartUtc());
+    }
+
+    /** Whether the summary of $period (old slot without schedule) went out from the day of the current schedule on. */
+    private static function legacySlotDone(string $period): bool
+    {
+        $db = self::db();
+        $at = (string) $db->setQuery($db->getQuery(true)->select('MAX(created)')->from($db->quoteName(Notify::T_MESSAGES))
+            ->where('ref LIKE ' . $db->quote('sitedigest:%'))->where('manual = 0'))->loadResult();
+        if ($at === '') return false;
+        $sent = (new \DateTimeImmutable($at, new \DateTimeZone('UTC')))->setTimezone(Notify::tz());
+        $now = new \DateTimeImmutable('now', Notify::tz());
+        switch (self::frequency()) {
+            case 'monthly':
+                return $sent->format('Y-m') === $now->format('Y-m') && (int) $sent->format('j') >= self::dayOf('notify_sitedigest_day', 1, $now);
+            case 'twice':
+                $d1 = self::dayOf('notify_sitedigest_day', 1, $now);
+                $d2 = max($d1 + 1, self::dayOf('notify_sitedigest_day2', 15, $now));
+                return $sent->format('Y-m') === $now->format('Y-m') && (int) $sent->format('j') >= (substr($period, -2) === '-b' ? $d2 : $d1);
+            case 'weekly':
+                $wd = max(1, min(7, (int) (Notify::setting('notify_sitedigest_weekday') ?: 1)));
+                return $sent->format('o-\WW') === $now->format('o-\WW') && (int) $sent->format('N') >= $wd;
+            default:
+                return true;
+        }
     }
 
     /* ================================================================ import / export */

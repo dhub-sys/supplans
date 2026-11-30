@@ -317,6 +317,9 @@ $base='index.php?option=com_supportplans&view=help&tmpl=component&spapp=1&Itemid
 <?php else: ?>
  <section class="sp-help-card">
 
+  <div class="sp-change"><div class="sp-version">v1.39.6</div><div><ul>
+   <li>Σύνοψη ενημερώσεων sites: όταν αλλάζει το πρόγραμμα (π.χ. από «1η» σε «τελευταία ημέρα του μήνα»), η σύνοψη στέλνεται κανονικά με το νέο πρόγραμμα, ακόμα κι αν είχε σταλεί άλλη σύνοψη μέσα στον ίδιο μήνα. Στέλνονται μόνο ενημερώσεις που δεν έχουν σταλεί.</li>
+  </ul></div></div>
   <div class="sp-change"><div class="sp-version">v1.39.5</div><div><ul>
    <li>Έλεγχος ώρας αποστολής: τα μηνύματα που στέλνονται χειροκίνητα από το Dashboard μετρώνται χωριστά (στήλη «Χειροκίνητα») και δεν αλλοιώνουν τις ώρες της αυτόματης αποστολής.</li>
   </ul></div></div>
